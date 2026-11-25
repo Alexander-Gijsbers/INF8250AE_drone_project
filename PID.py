@@ -11,67 +11,62 @@ from gym_pybullet_drones.control.DSLPIDControl import DSLPIDControl
 from gym_pybullet_drones.utils.enums import DroneModel, Physics
 from gym_pybullet_drones.utils.utils import sync
 
+# Trajectory parameterization constants
+TAKEOFF_TIME = 2.0
+FLIGHT_DURATION = 8.0
+MAX_DURATION = 30.0  # Safety timeout if the drone fails to converge
 
-def get_trajectory_point(traj_type: str, t: float, total_duration: float):
+# End-state convergence thresholds
+POS_TOL = 0.05      # [m] Max distance from final target position
+VEL_TOL = 0.05      # [m/s] Max residual linear speed
+SETTLE_TIME = 0.5   # [s] Time the drone must remain within tolerances
+
+
+def get_trajectory_point(traj_type: str, t: float) -> tuple[np.ndarray, bool]:
     """
-    Returns (target_pos, target_vel, target_rpy) at simulation time t.
-    Includes a 2.0s takeoff/stabilization phase at [0, 0, 1.0] for moving trajectories.
+    Returns (target_pos, path_finished) at simulation time t using position-only references.
+    `path_finished` becomes True once the reference path reaches its final waypoint.
     """
-    target_rpy = np.zeros(3)
     hover_alt = 1.0
-    takeoff_time = 2.0
 
     if traj_type == "hover":
-        # Step response test: climb to 1.0m and hold steady
-        target_pos = np.array([0.0, 0.0, hover_alt])
-        target_vel = np.zeros(3)
-        return target_pos, target_vel, target_rpy
+        # Static target from t = 0; simulation ends once the drone climbs and settles at [0, 0, 1.0]
+        return np.array([0.0, 0.0, hover_alt]), True
 
     # Takeoff & stabilize at [0, 0, 1.0] before starting dynamic trajectories
-    if t < takeoff_time:
-        target_pos = np.array([0.0, 0.0, hover_alt])
-        target_vel = np.zeros(3)
-        return target_pos, target_vel, target_rpy
+    if t < TAKEOFF_TIME:
+        return np.array([0.0, 0.0, hover_alt]), False
 
-    tau = t - takeoff_time
-    flight_duration = max(total_duration - takeoff_time, 1e-6)
+    raw_tau = t - TAKEOFF_TIME
+    path_finished = bool(raw_tau >= FLIGHT_DURATION)
 
     if traj_type == "line":
-        # Fly linearly from [0, 0, 1.0] to [2.0, 1.0, 1.5]
         start_pos = np.array([0.0, 0.0, hover_alt])
         end_pos = np.array([2.0, 1.0, 1.5])
-        alpha = np.clip(tau / flight_duration, 0.0, 1.0)
-
-        target_pos = start_pos + alpha * (end_pos - start_pos)
-        target_vel = (end_pos - start_pos) / flight_duration if alpha < 1.0 else np.zeros(3)
-        return target_pos, target_vel, target_rpy
+        alpha = np.clip(raw_tau / FLIGHT_DURATION, 0.0, 1.0)
+        return start_pos + alpha * (end_pos - start_pos), path_finished
 
     elif traj_type == "figure8":
-        # Lemniscate / Lissajous figure-8 in the XY plane at z = 1.0m
+        # Clamp tau to FLIGHT_DURATION so the reference stops at [0, 0, 1.0] after 1 full loop
+        tau = min(raw_tau, FLIGHT_DURATION)
         amp_x = 1.2
         amp_y = 0.6
-        omega = 2 * np.pi / flight_duration  # 1 full loop over remaining duration
+        omega = 2 * np.pi / FLIGHT_DURATION
 
         x = amp_x * np.sin(omega * tau)
         y = amp_y * np.sin(2 * omega * tau)
         z = hover_alt
-
-        vx = amp_x * omega * np.cos(omega * tau)
-        vy = 2 * amp_y * omega * np.cos(2 * omega * tau)
-        vz = 0.0
-
-        target_pos = np.array([x, y, z])
-        target_vel = np.array([vx, vy, vz])
-        return target_pos, target_vel, target_rpy
+        return np.array([x, y, z]), path_finished
 
     else:
         raise ValueError(f"Unknown trajectory type: {traj_type}")
 
 
-def draw_reference_trajectory(client_id: int, traj_type: str, duration: float, steps: int = 200):
+def draw_reference_trajectory(client_id: int, traj_type: str, steps: int = 200):
     """Draws the full reference path as a green line inside the PyBullet GUI."""
-    times = np.linspace(0, duration, steps)
-    points = [get_trajectory_point(traj_type, t, duration)[0] for t in times]
+    nominal_duration = TAKEOFF_TIME if traj_type == "hover" else (TAKEOFF_TIME + FLIGHT_DURATION)
+    times = np.linspace(0, nominal_duration, steps)
+    points = [get_trajectory_point(traj_type, t)[0] for t in times]
     for i in range(len(points) - 1):
         p.addUserDebugLine(
             points[i],
@@ -89,6 +84,7 @@ def plot_and_save_results(df: pd.DataFrame, traj_type: str, save_dir: str):
     # Calculate 3D Position RMSE
     pos_err = df[["x", "y", "z"]].values - df[["target_x", "target_y", "target_z"]].values
     rmse = np.sqrt(np.mean(np.sum(pos_err**2, axis=1)))
+    elapsed = df["time"].iloc[-1]
 
     # Save raw CSV for later RL comparison
     csv_path = os.path.join(save_dir, f"pid_{traj_type}.csv")
@@ -96,7 +92,11 @@ def plot_and_save_results(df: pd.DataFrame, traj_type: str, save_dir: str):
 
     # Create figure: 3D view on left, XYZ subplots on right
     fig = plt.figure(figsize=(14, 6))
-    fig.suptitle(f"PID Baseline — Trajectory: '{traj_type}' | Total 3D RMSE: {rmse:.4f} m", fontsize=13, fontweight="bold")
+    fig.suptitle(
+        f"PID Baseline — Trajectory: '{traj_type}' | Duration: {elapsed:.2f}s | 3D RMSE: {rmse:.4f} m",
+        fontsize=13,
+        fontweight="bold",
+    )
 
     # 1. 3D Trajectory Plot
     ax3d = fig.add_subplot(1, 2, 1, projection="3d")
@@ -146,7 +146,7 @@ def plot_and_save_results(df: pd.DataFrame, traj_type: str, save_dir: str):
     plt.show()
 
 
-def run_simulation(traj_type: str = "figure8", duration: float = 12.0, gui: bool = True, save_dir: str = "results"):
+def run_simulation(traj_type: str = "figure8", gui: bool = True, save_dir: str = "results"):
     ctrl_freq = 48
     pyb_freq = 240
     init_xyz = np.array([[0.0, 0.0, 0.05]])
@@ -166,7 +166,6 @@ def run_simulation(traj_type: str = "figure8", duration: float = 12.0, gui: bool
     obs, _ = env.reset()
 
     if gui:
-        # Frame the camera nicely and draw the reference trajectory in green
         p.resetDebugVisualizerCamera(
             cameraDistance=3.2,
             cameraYaw=45,
@@ -174,29 +173,32 @@ def run_simulation(traj_type: str = "figure8", duration: float = 12.0, gui: bool
             cameraTargetPosition=[0.5, 0.2, 1.0],
             physicsClientId=env.CLIENT,
         )
-        draw_reference_trajectory(env.CLIENT, traj_type, duration)
+        draw_reference_trajectory(env.CLIENT, traj_type)
 
-    num_steps = int(duration * ctrl_freq)
+    max_steps = int(MAX_DURATION * ctrl_freq)
+    required_settled_steps = int(SETTLE_TIME * ctrl_freq)
+    settled_steps = 0
+    stop_reason = f"Safety timeout reached ({MAX_DURATION:.1f}s)"
+
     action = np.zeros((1, 4))
     log_records = []
     prev_pos = obs[0][0:3].copy()
 
     start_time = time.time()
-    for i in range(num_steps):
+    for i in range(max_steps):
         sim_time = i / ctrl_freq
-        target_pos, target_vel, target_rpy = get_trajectory_point(traj_type, sim_time, duration)
+        target_pos, path_finished = get_trajectory_point(traj_type, sim_time)
 
-        # Compute PID motor RPMs from current state
+        # Position-only control: DSLPIDControl infers velocity damping and motor RPMs
         action[0, :], _, _ = ctrl.computeControlFromState(
             control_timestep=env.CTRL_TIMESTEP,
             state=obs[0],
             target_pos=target_pos,
-            target_rpy=target_rpy,
-            target_vel=target_vel,
         )
 
         obs, _, terminated, truncated, _ = env.step(action)
         curr_pos = obs[0][0:3]
+        curr_vel = obs[0][10:13]
 
         # Draw actual flown trail in red inside PyBullet GUI every 4 control steps
         if gui and i % 4 == 0 and i > 0:
@@ -226,17 +228,32 @@ def run_simulation(traj_type: str = "figure8", duration: float = 12.0, gui: bool
         if gui:
             sync(i, start_time, env.CTRL_TIMESTEP)
 
+        # Check end-state convergence once the reference path has reached its final point
+        pos_error = np.linalg.norm(curr_pos - target_pos)
+        speed = np.linalg.norm(curr_vel)
+
+        if path_finished and pos_error < POS_TOL and speed < VEL_TOL:
+            settled_steps += 1
+        else:
+            settled_steps = 0
+
+        if settled_steps >= required_settled_steps:
+            stop_reason = f"End state reached at t = {sim_time:.2f}s (pos_err={pos_error:.4f}m, speed={speed:.4f}m/s)"
+            break
+
         if terminated or truncated:
+            stop_reason = f"Environment terminated early at t = {sim_time:.2f}s"
             break
 
     env.close()
+    print(stop_reason)
 
     df = pd.DataFrame(log_records)
     plot_and_save_results(df, traj_type, save_dir)
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run PID trajectory tracking baseline in gym-pybullet-drones.")
+    parser = argparse.ArgumentParser(description="Run end-state terminated PID trajectory tracking.")
     parser.add_argument(
         "--trajectory",
         type=str,
@@ -244,14 +261,12 @@ if __name__ == "__main__":
         choices=["hover", "line", "figure8"],
         help="Trajectory type to track (hover, line, figure8)",
     )
-    parser.add_argument("--duration", type=float, default=12.0, help="Simulation duration in seconds")
     parser.add_argument("--no-gui", action="store_true", help="Disable PyBullet 3D GUI for fast headless runs")
     parser.add_argument("--save-dir", type=str, default="results", help="Directory to save plots and CSV logs")
     args = parser.parse_args()
 
     run_simulation(
         traj_type=args.trajectory,
-        duration=args.duration,
         gui=not args.no_gui,
         save_dir=args.save_dir,
     )
@@ -259,5 +274,5 @@ if __name__ == "__main__":
 
 """
 RUN AS:
-python PID.py --trajectory (hover|line|figure8) --duration (8|12|16)
+python PID.py --trajectory (hover|line|figure8)
 """
