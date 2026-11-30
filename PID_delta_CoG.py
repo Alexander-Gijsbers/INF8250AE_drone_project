@@ -1,10 +1,12 @@
 import os
 import time
 import argparse
+import json
 import numpy as np
 import pandas as pd
 import pybullet as p
 import matplotlib.pyplot as plt
+from scipy.spatial.transform import Rotation
 
 from gym_pybullet_drones.envs.CtrlAviary import CtrlAviary
 from gym_pybullet_drones.control.DSLPIDControl import DSLPIDControl
@@ -14,7 +16,7 @@ from gym_pybullet_drones.utils.utils import sync
 # Trajectory parameterization constants
 TAKEOFF_TIME = 2.0
 FLIGHT_DURATION = 8.0
-MAX_DURATION = 30.0  # Safety timeout if the drone fails to converge
+MAX_DURATION = 14.0  # Fixed evaluation, including four seconds after the path ends
 
 # End-state convergence thresholds
 POS_TOL = 0.05      # [m] Max distance from final target position
@@ -26,14 +28,12 @@ SETTLE_TIME = 0.5   # [s] Time the drone must remain within tolerances
 
 CF21_BASE_MASS = 0.029                                   # [kg] Crazyflie 2.1 takeoff weight
 
-# - PACKAGE MASS absolute limit at 7.5mm offset: 7g. Try 6g for more stable flight.
-DEFAULT_PAYLOAD_MASS = 0.0065                           # [kg] 12g package held by 4 arms
+# Payload mass is an experiment parameter; feasibility depends on motor limits.
+DEFAULT_PAYLOAD_MASS = 0.0065                           # [kg] 6.5g package held by 4 supports
 INITIAL_PKG_POS = np.array([0.0, 0.0, -0.014])           # [m] Package centered beneath drone (4 intact arms)
 POST_BREAK_PKG_POS = np.array([0.0, -0.0075, -0.020])    # [m] Package shifted 7.5mm to RIGHT (-Y) & lower (-Z)
 
-# Trigger times chosen strictly before halfway to each trajectory's stopping condition:
-# - 'hover' settles around ~3.0–3.5s -> triggers at 0.8s (< 1.5s halfway mark)
-# - 'line' and 'figure8' settle around ~11.0–12.5s -> trigger at 3.5s (< 5.5s halfway mark)
+# Prescribed support-failure time for each trajectory, in simulation seconds.
 BREAK_TIMES = {
     "hover": 0.8,
     "line": 3.5,
@@ -42,11 +42,16 @@ BREAK_TIMES = {
 
 
 class PackagePayloadAviary(CtrlAviary):
-    """
-    Extends CtrlAviary with Crazyflie 2.1 mass (29g) and a configurable package mass.
-    Computes the composite Center of Gravity (CoG) locally in the drone's body frame
-    so any change in package mass or package position dynamically updates the system CoG,
-    moment of inertia, and gravitational torque.
+    """Single CF2X carrying a rigid payload through a fixed PyBullet joint.
+
+    The package is a small solid sphere (5 mm radius). Its shape supplies a
+    finite intrinsic inertia. Package collisions are omitted for this flight
+    experiment. The drone retains its URDF inertia and motor geometry, with
+    its bare mass overridden to base_mass.
+
+    A support failure prescribes a new attachment position instantaneously.
+    This models two rigid configurations, without simulating the movement
+    between them or the associated internal forces and momentum transfer.
     """
 
     def __init__(
@@ -58,38 +63,60 @@ class PackagePayloadAviary(CtrlAviary):
         post_break_pkg_pos: np.ndarray = POST_BREAK_PKG_POS,
         **kwargs,
     ):
+        self.base_mass = float(base_mass)
         self.payload_mass = float(payload_mass)
-        self.initial_pkg_pos = np.asarray(initial_pkg_pos, dtype=float)
-        self.post_break_pkg_pos = np.asarray(post_break_pkg_pos, dtype=float)
-
-        self.arms_broken = False
+        if not np.isfinite(self.base_mass) or self.base_mass <= 0:
+            raise ValueError("base_mass must be finite and positive")
+        if not np.isfinite(self.payload_mass) or self.payload_mass < 0:
+            raise ValueError("payload_mass must be finite and nonnegative")
+        self.initial_pkg_pos = self._package_position(initial_pkg_pos)
+        self.post_break_pkg_pos = self._package_position(post_break_pkg_pos)
         self.current_pkg_pos = self.initial_pkg_pos.copy()
+        self.payload_radius = 0.005
+        self.payload_id = None
+        self.payload_constraint = None
+        self.arms_broken = False
         self.local_cog = np.zeros(3)
-
         super().__init__(*args, **kwargs)
 
-        # Override URDF default mass (27g) with Crazyflie 2.1 takeoff mass (29g)
-        self.M = float(base_mass)
-        self.GRAVITY = self.G * self.M
-        self.local_cog = self.compute_local_cog()
+    @staticmethod
+    def _package_position(value):
+        position = np.asarray(value, dtype=float)
+        if position.shape != (3,) or not np.all(np.isfinite(position)):
+            raise ValueError("Package position must contain three finite coordinates")
+        return position.copy()
 
-    def reset(self, seed=None, options=None):
-        obs, info = super().reset(seed=seed, options=options)
-        self.update_package_state(payload_mass=self.payload_mass, arms_broken=False)
-        return obs, info
+    def _housekeeping(self):
+        # BaseAviary calls this on construction and after every resetSimulation.
+        super()._housekeeping()
+        if self.NUM_DRONES != 1 or self.DRONE_MODEL != DroneModel.CF2X:
+            raise ValueError("PackagePayloadAviary supports one CF2X drone")
+        if self.PHYSICS == Physics.DYN:
+            raise ValueError("The payload joint requires PyBullet physics")
+        self.payload_id = None
+        self.payload_constraint = None
+        self.arms_broken = False
+        self.current_pkg_pos = self.initial_pkg_pos.copy()
+        self.M = self.base_mass
+        self.GRAVITY = self.M * self.G
+        # Preserve the model's hardware RPM limits when adding load.
+        p.changeDynamics(
+            self.DRONE_IDS[0], -1, mass=self.base_mass,
+            localInertiaDiagonal=np.diag(self.J).tolist(),
+            physicsClientId=self.CLIENT,
+        )
+        self.payload_visual = p.createVisualShape(
+            p.GEOM_SPHERE, radius=self.payload_radius,
+            rgbaColor=[1.0, 0.55, 0.1, 1.0], physicsClientId=self.CLIENT,
+        )
+        self.update_package_state()
 
     @property
     def total_mass(self) -> float:
-        return float(self.M + self.payload_mass)
+        return self.base_mass + self.payload_mass
 
     def compute_local_cog(self) -> np.ndarray:
-        """
-        Calculates the composite Center of Gravity (CoG) of the drone + package system
-        in the drone's local body frame:
-            r_CoG = (m_drone * r_drone + m_pkg * r_pkg) / (m_drone + m_pkg)
-        """
-        drone_cog_local = np.zeros(3)  # Drone body origin [0, 0, 0]
-        return (self.M * drone_cog_local + self.payload_mass * self.current_pkg_pos) / self.total_mass
+        return self.payload_mass * self.current_pkg_pos / self.total_mass
 
     def update_package_state(
         self,
@@ -97,69 +124,117 @@ class PackagePayloadAviary(CtrlAviary):
         arms_broken: bool | None = None,
         pkg_pos: np.ndarray | None = None,
     ):
-        """
-        Updates package mass and/or arm state, locally recomputes the mass-weighted
-        system CoG, and updates PyBullet's rigid-body mass and inertia tensor.
-        """
-        if payload_mass is not None:
-            self.payload_mass = float(payload_mass)
+        """Replace the rigid attachment, preserving the drone's pose and twist.
 
+        Package velocity is initialized to rigid-body velocity at the new
+        attachment, avoiding a constraint impulse caused by inconsistent
+        initial velocities. The prescribed shift itself is an idealization.
+        """
+        mass = self.payload_mass if payload_mass is None else float(payload_mass)
+        if not np.isfinite(mass) or mass < 0:
+            raise ValueError("payload_mass must be finite and nonnegative")
+        broken = self.arms_broken if arms_broken is None else bool(arms_broken)
+        position = self.current_pkg_pos.copy()
         if arms_broken is not None:
-            self.arms_broken = bool(arms_broken)
-            if pkg_pos is None:
-                self.current_pkg_pos = (
-                    self.post_break_pkg_pos.copy() if self.arms_broken else self.initial_pkg_pos.copy()
-                )
-
+            position = self.post_break_pkg_pos.copy() if broken else self.initial_pkg_pos.copy()
         if pkg_pos is not None:
-            self.current_pkg_pos = np.asarray(pkg_pos, dtype=float)
-
-        # Recompute local system CoG based on current drone mass and package mass
+            position = self._package_position(pkg_pos)
+        self.payload_mass = mass
+        self.arms_broken = broken
+        self.current_pkg_pos = position
         self.local_cog = self.compute_local_cog()
 
-        # Update diagonal inertia about the body origin via the parallel-axis theorem
-        rx, ry, rz = self.current_pkg_pos
-        base_inertia = np.diag(self.J).copy()
-        shifted_inertia = base_inertia + self.payload_mass * np.array([
-            ry**2 + rz**2,
-            rx**2 + rz**2,
-            rx**2 + ry**2,
-        ])
+        if self.payload_constraint is not None:
+            p.removeConstraint(self.payload_constraint, physicsClientId=self.CLIENT)
+            self.payload_constraint = None
+        if self.payload_id is not None:
+            p.removeBody(self.payload_id, physicsClientId=self.CLIENT)
+            self.payload_id = None
+        if self.payload_mass == 0:
+            return
 
-        p.changeDynamics(
-            self.DRONE_IDS[0],
-            -1,
-            mass=self.total_mass,
-            localInertiaDiagonal=shifted_inertia.tolist(),
+        drone = self.DRONE_IDS[0]
+        drone_pos, drone_orn = p.getBasePositionAndOrientation(drone, physicsClientId=self.CLIENT)
+        linear_vel, angular_vel = p.getBaseVelocity(drone, physicsClientId=self.CLIENT)
+        rotation = np.array(p.getMatrixFromQuaternion(drone_orn)).reshape(3, 3)
+        world_offset = rotation @ self.current_pkg_pos
+        self.payload_id = p.createMultiBody(
+            baseMass=self.payload_mass,
+            baseCollisionShapeIndex=-1,
+            baseVisualShapeIndex=self.payload_visual,
+            basePosition=(np.asarray(drone_pos) + world_offset).tolist(),
+            baseOrientation=drone_orn,
             physicsClientId=self.CLIENT,
         )
+        sphere_inertia = 0.4 * self.payload_mass * self.payload_radius**2
+        p.changeDynamics(
+            self.payload_id, -1, localInertiaDiagonal=[sphere_inertia] * 3,
+            linearDamping=0, angularDamping=0, physicsClientId=self.CLIENT,
+        )
+        p.resetBaseVelocity(
+            self.payload_id,
+            linearVelocity=(np.asarray(linear_vel) + np.cross(angular_vel, world_offset)).tolist(),
+            angularVelocity=angular_vel,
+            physicsClientId=self.CLIENT,
+        )
+        self.payload_constraint = p.createConstraint(
+            parentBodyUniqueId=drone, parentLinkIndex=-1,
+            childBodyUniqueId=self.payload_id, childLinkIndex=-1,
+            jointType=p.JOINT_FIXED, jointAxis=[0, 0, 0],
+            parentFramePosition=self.current_pkg_pos.tolist(),
+            childFramePosition=[0, 0, 0],
+            physicsClientId=self.CLIENT,
+        )
+        p.changeConstraint(self.payload_constraint, maxForce=10.0, physicsClientId=self.CLIENT)
 
     def trigger_arm_break(self, broken: bool = True):
-        """Convenience wrapper to trigger the 2-arm release with current package mass."""
         self.update_package_state(arms_broken=broken)
 
-    def _physics(self, rpm, nth_drone):
-        # 1. Apply standard motor thrusts and yaw torques
-        super()._physics(rpm, nth_drone)
 
-        # 2. Apply gravitational torque generated by the mass-dependent local CoG offset
-        _, orn = p.getBasePositionAndOrientation(
-            self.DRONE_IDS[nth_drone],
-            physicsClientId=self.CLIENT,
+
+class PayloadPIDControl(DSLPIDControl):
+    """DSLPIDControl attitude law with an explicit correction cap and diagnostics.
+
+    Adapted from gym-pybullet-drones/control/DSLPIDControl.py (MIT license).
+    The correction cap is in the library's mixer command units, not N m.
+    Motor PWM and environment RPM limits still constrain the applied action.
+    """
+
+    def __init__(self, correction_limit=6000.0, **kwargs):
+        super().__init__(**kwargs)
+        self.correction_limit = correction_limit
+        self.attitude_limited = False
+        self.motor_limited = False
+
+    def _dslPIDAttitudeControl(self, control_timestep, thrust, cur_quat,
+                               target_euler, target_rpy_rates):
+        current_rotation = np.array(p.getMatrixFromQuaternion(cur_quat)).reshape(3, 3)
+        current_rpy = np.array(p.getEulerFromQuaternion(cur_quat))
+        target_rotation = Rotation.from_euler('XYZ', target_euler).as_matrix()
+        rotation_error_matrix = (
+            target_rotation.T @ current_rotation
+            - current_rotation.T @ target_rotation
         )
-        rot_mat = np.array(p.getMatrixFromQuaternion(orn)).reshape(3, 3)
-        world_cog_offset = rot_mat @ self.local_cog
-
-        total_gravity_force = np.array([0.0, 0.0, -self.total_mass * self.G])
-        cog_torque = np.cross(world_cog_offset, total_gravity_force)
-
-        p.applyExternalTorque(
-            self.DRONE_IDS[nth_drone],
-            -1,
-            torqueObj=cog_torque.tolist(),
-            flags=p.WORLD_FRAME,
-            physicsClientId=self.CLIENT,
+        rotation_error = np.array([
+            rotation_error_matrix[2, 1], rotation_error_matrix[0, 2],
+            rotation_error_matrix[1, 0],
+        ])
+        rate_error = target_rpy_rates - (current_rpy - self.last_rpy) / control_timestep
+        self.last_rpy = current_rpy
+        self.integral_rpy_e -= rotation_error * control_timestep
+        self.integral_rpy_e = np.clip(self.integral_rpy_e, -1500.0, 1500.0)
+        self.integral_rpy_e[:2] = np.clip(self.integral_rpy_e[:2], -1.0, 1.0)
+        correction = (
+            -self.P_COEFF_TOR * rotation_error
+            + self.D_COEFF_TOR * rate_error
+            + self.I_COEFF_TOR * self.integral_rpy_e
         )
+        self.attitude_limited = bool(np.any(np.abs(correction) > self.correction_limit))
+        correction = np.clip(correction, -self.correction_limit, self.correction_limit)
+        pwm = thrust + self.MIXER_MATRIX @ correction
+        self.motor_limited = bool(np.any((pwm < self.MIN_PWM) | (pwm > self.MAX_PWM)))
+        pwm = np.clip(pwm, self.MIN_PWM, self.MAX_PWM)
+        return self.PWM2RPM_SCALE * pwm + self.PWM2RPM_CONST
 
 
 def get_trajectory_point(traj_type: str, t: float) -> tuple[np.ndarray, bool]:
@@ -200,6 +275,28 @@ def get_trajectory_point(traj_type: str, t: float) -> tuple[np.ndarray, bool]:
         raise ValueError(f"Unknown trajectory type: {traj_type}")
 
 
+
+def get_trajectory_velocity(traj_type: str, t: float) -> np.ndarray:
+    """Analytical derivative of the existing position reference.
+
+    The line and figure-eight references have abrupt velocity changes at
+    their start and end. Both controllers are evaluated on that same path.
+    """
+    if traj_type == "hover" or t < TAKEOFF_TIME or t >= TAKEOFF_TIME + FLIGHT_DURATION:
+        return np.zeros(3)
+    if traj_type == "line":
+        return np.array([2.0, 1.0, 0.5]) / FLIGHT_DURATION
+    if traj_type == "figure8":
+        omega = 2 * np.pi / FLIGHT_DURATION
+        tau = t - TAKEOFF_TIME
+        return np.array([
+            1.2 * omega * np.cos(omega * tau),
+            1.2 * omega * np.cos(2 * omega * tau),
+            0.0,
+        ])
+    raise ValueError(f"Unknown trajectory type: {traj_type}")
+
+
 def draw_reference_trajectory(client_id: int, traj_type: str, steps: int = 200):
     """Draws the full reference path as a green line inside the PyBullet GUI."""
     nominal_duration = TAKEOFF_TIME if traj_type == "hover" else (TAKEOFF_TIME + FLIGHT_DURATION)
@@ -229,23 +326,40 @@ def compute_benchmark_metrics(df: pd.DataFrame) -> dict:
         peak_post_err = float(np.max(post_err))
         max_lat_drift = float(np.max(np.abs(post_df["y"].values - post_df["target_y"].values)))
 
-        # Recovery time: time from arm break until error stays below POS_TOL (0.05 m)
+        # First full SETTLE_TIME window below POS_TOL after the shift.
+        # This is a dwell-based recovery metric, not a guarantee of permanence.
         break_t = float(post_df["time"].iloc[0])
-        above_tol = np.where(post_err >= POS_TOL)[0]
-        if len(above_tol) == 0:
-            recovery_time = 0.0
-        elif above_tol[-1] < len(post_err) - 1:
-            recovery_time = float(post_df["time"].iloc[above_tol[-1] + 1] - break_t)
-        else:
-            recovery_time = float("nan")
+        if "shift_time" in post_df and post_df["shift_time"].notna().any():
+            break_t = float(post_df["shift_time"].dropna().iloc[0])
+        step = float(np.median(np.diff(df["time"].values)))
+        dwell_samples = int(np.ceil(SETTLE_TIME / step - 1e-9)) + 1
+        recovery_time = float("nan")
+        if len(post_err) >= dwell_samples:
+            within_tolerance = (post_err < POS_TOL).astype(int)
+            counts = np.convolve(within_tolerance, np.ones(dwell_samples, dtype=int), mode="valid")
+            windows = np.flatnonzero(counts == dwell_samples)
+            if len(windows):
+                recovery_time = float(post_df["time"].iloc[windows[0]] - break_t)
+
     else:
         post_rmse = float("nan")
         peak_post_err = float("nan")
         max_lat_drift = float("nan")
         recovery_time = float("nan")
 
+    tracking_mask = (df["time"].values >= TAKEOFF_TIME) & (
+        df["time"].values < TAKEOFF_TIME + FLIGHT_DURATION
+    )
+    tracking_rmse = float("nan")
+    if np.any(tracking_mask):
+        tracking_rmse = float(np.sqrt(np.mean(err_norm[tracking_mask]**2)))
+
     return {
         "total_rmse": total_rmse,
+        "tracking_rmse": tracking_rmse,
+        "attitude_limited_fraction": float(df["attitude_limited"].mean()) if "attitude_limited" in df else float("nan"),
+        "motor_limited_fraction": float(df["motor_limited"].mean()) if "motor_limited" in df else float("nan"),
+        "rpm_limited_fraction": float(df["rpm_limited"].mean()) if "rpm_limited" in df else float("nan"),
         "post_break_rmse": post_rmse,
         "peak_post_err": peak_post_err,
         "max_lateral_drift_y": max_lat_drift,
@@ -259,6 +373,7 @@ def plot_and_save_results(df: pd.DataFrame, traj_type: str, save_dir: str):
 
     metrics = compute_benchmark_metrics(df)
     elapsed = df["time"].iloc[-1]
+    controller_label = df["controller"].iloc[0] if "controller" in df else "original"
     total_g = df["total_mass"].iloc[-1] * 1000.0
     final_cog_y_mm = df["cog_y"].iloc[-1] * 1000.0
 
@@ -274,7 +389,7 @@ def plot_and_save_results(df: pd.DataFrame, traj_type: str, save_dir: str):
     # Create figure: 3D view on left, XYZ subplots on right
     fig = plt.figure(figsize=(14, 6))
     fig.suptitle(
-        f"PID Baseline (CF2.1 {total_g:.1f}g, System Y-CoG: {final_cog_y_mm:.2f}mm) — '{traj_type}' | "
+        f"PID {controller_label} (CF2X payload model {total_g:.1f}g, System Y-CoG: {final_cog_y_mm:.2f}mm) — '{traj_type}' | "
         f"3D RMSE: {metrics['total_rmse']:.4f} m | Peak Post-Break Err: {metrics['peak_post_err']:.4f} m",
         fontsize=12.5,
         fontweight="bold",
@@ -348,9 +463,15 @@ def plot_and_save_results(df: pd.DataFrame, traj_type: str, save_dir: str):
         f"Post-Break RMSE: {metrics['post_break_rmse']:.4f} m | "
         f"Peak Error: {metrics['peak_post_err']:.4f} m | "
         f"Max Y Drift: {metrics['max_lateral_drift_y']:.4f} m | "
-        f"Recovery Time: {metrics['recovery_time_s']:.2f} s"
+        f"Recovery (0.5s dwell): {metrics['recovery_time_s']:.2f} s"
+    )
+    print(
+        f"Moving-path RMSE: {metrics['tracking_rmse']:.4f} m | "
+        f"Attitude-cap fraction: {metrics['attitude_limited_fraction']:.3f} | "
+        f"Motor-PWM clip fraction: {metrics['motor_limited_fraction']:.3f}"
     )
     plt.show()
+    plt.close(fig)
 
 
 def run_simulation(
@@ -358,8 +479,19 @@ def run_simulation(
     payload_mass: float = DEFAULT_PAYLOAD_MASS,
     gui: bool = True,
     save_dir: str = "results",
+    controller: str = "improved",
+    ctrl_freq: int | None = None,
+    duration: float = MAX_DURATION,
+    shift: bool = True,
 ):
-    ctrl_freq = 48
+    if controller not in ("original", "improved"):
+        raise ValueError("controller must be original or improved")
+    if ctrl_freq is None:
+        ctrl_freq = 120 if controller == "improved" else 48
+    if ctrl_freq <= 0 or 240 % ctrl_freq != 0:
+        raise ValueError("ctrl_freq must be a positive divisor of 240 Hz")
+    if not np.isfinite(duration) or duration <= 0:
+        raise ValueError("duration must be finite and positive")
     pyb_freq = 240
     init_xyz = np.array([[0.0, 0.0, 0.05]])
 
@@ -377,12 +509,15 @@ def run_simulation(
 
     # Calibrate nominal hover gravity for the initial loaded takeoff mass (29g CF2.1 + package)
     # so pre-break altitude has zero steady-state droop; controller remains blind to the mid-flight CoG shift.
-    ctrl = DSLPIDControl(drone_model=DroneModel.CF2X)
+    ctrl = PayloadPIDControl(
+        drone_model=DroneModel.CF2X,
+        correction_limit=6000.0 if controller == "improved" else 3200.0,
+    )
     ctrl.GRAVITY = env.total_mass * env.G
     obs, _ = env.reset()
 
     print(
-        f"Initialized CF2.1 ({env.M*1000:.1f}g) + Package ({env.payload_mass*1000:.1f}g) = "
+        f"Initialized CF2X payload model ({env.M*1000:.1f}g) + Package ({env.payload_mass*1000:.1f}g) = "
         f"{env.total_mass*1000:.1f}g | Initial Local System CoG: "
         f"{(env.local_cog * 1000).round(2).tolist()} mm"
     )
@@ -398,10 +533,11 @@ def run_simulation(
         draw_reference_trajectory(env.CLIENT, traj_type)
 
     break_time = BREAK_TIMES[traj_type]
-    max_steps = int(MAX_DURATION * ctrl_freq)
+    max_steps = max(1, int(np.ceil(duration * ctrl_freq)))
     required_settled_steps = int(SETTLE_TIME * ctrl_freq)
     settled_steps = 0
-    stop_reason = f"Safety timeout reached ({MAX_DURATION:.1f}s)"
+    stop_reason = f"Completed fixed evaluation ({max_steps / ctrl_freq:.2f}s)"
+    run_status = "completed"
     actual_break_time = None
 
     action = np.zeros((1, 4))
@@ -413,7 +549,7 @@ def run_simulation(
         sim_time = i / ctrl_freq
 
         # Trigger 2 left arms letting loose -> package shifts right (-Y), dynamically shifting system CoG
-        if not env.arms_broken and sim_time >= break_time:
+        if shift and not env.arms_broken and sim_time >= break_time:
             prev_cog_mm = (env.local_cog * 1000).round(2).tolist()
             env.trigger_arm_break(broken=True)
             new_cog_mm = (env.local_cog * 1000).round(2).tolist()
@@ -432,14 +568,20 @@ def run_simulation(
 
         target_pos, path_finished = get_trajectory_point(traj_type, sim_time)
 
-        # Position-only control: DSLPIDControl infers velocity damping and motor RPMs
+        target_vel = get_trajectory_velocity(traj_type, sim_time)
+        control_vel = target_vel if controller == "improved" else np.zeros(3)
         action[0, :], _, _ = ctrl.computeControlFromState(
             control_timestep=env.CTRL_TIMESTEP,
             state=obs[0],
             target_pos=target_pos,
+            target_vel=control_vel,
         )
 
         obs, _, terminated, truncated, _ = env.step(action)
+        # Log the returned state at the end of the control interval.
+        sample_time = (i + 1) / ctrl_freq
+        sample_target, sample_finished = get_trajectory_point(traj_type, sample_time)
+        sample_velocity = get_trajectory_velocity(traj_type, sample_time)
         curr_pos = obs[0][0:3]
         curr_rpy = obs[0][7:10]
         curr_vel = obs[0][10:13]
@@ -456,16 +598,22 @@ def run_simulation(
             prev_pos = curr_pos.copy()
 
         log_records.append({
-            "time": sim_time,
+            "time": sample_time,
             "x": curr_pos[0],
             "y": curr_pos[1],
             "z": curr_pos[2],
-            "target_x": target_pos[0],
-            "target_y": target_pos[1],
-            "target_z": target_pos[2],
+            "target_x": sample_target[0],
+            "target_vx": sample_velocity[0],
+            "target_y": sample_target[1],
+            "target_vy": sample_velocity[1],
+            "target_z": sample_target[2],
+            "target_vz": sample_velocity[2],
             "roll": curr_rpy[0],
             "pitch": curr_rpy[1],
             "yaw": curr_rpy[2],
+            "vx": curr_vel[0],
+            "vy": curr_vel[1],
+            "vz": curr_vel[2],
             "rpm_0": action[0, 0],
             "rpm_1": action[0, 1],
             "rpm_2": action[0, 2],
@@ -476,6 +624,12 @@ def run_simulation(
             "cog_y": env.local_cog[1],
             "cog_z": env.local_cog[2],
             "arms_broken": env.arms_broken,
+            "shift_time": actual_break_time,
+            "controller": controller,
+            "control_hz": ctrl_freq,
+            "attitude_limited": ctrl.attitude_limited,
+            "motor_limited": ctrl.motor_limited,
+            "rpm_limited": bool(np.any(action[0] > env.MAX_RPM)),
         })
 
         if gui:
@@ -484,40 +638,57 @@ def run_simulation(
         # Safety abort if the drone ever flips or hits the ground after takeoff
         if sim_time > 0.5 and (curr_pos[2] < 0.03 or abs(curr_rpy[0]) > 1.05 or abs(curr_rpy[1]) > 1.05):
             stop_reason = (
-                f"Drone crashed/flipped at t = {sim_time:.2f}s "
+                f"Ground/tilt cutoff at t = {sample_time:.2f}s "
                 f"(z={curr_pos[2]:.3f}m, roll={np.rad2deg(curr_rpy[0]):.1f}°, pitch={np.rad2deg(curr_rpy[1]):.1f}°)"
             )
+            run_status = "failed"
             break
 
         # Check end-state convergence once the reference path has reached its final point
-        pos_error = np.linalg.norm(curr_pos - target_pos)
+        pos_error = np.linalg.norm(curr_pos - sample_target)
         speed = np.linalg.norm(curr_vel)
 
-        if path_finished and pos_error < POS_TOL and speed < VEL_TOL:
+        if sample_finished and pos_error < POS_TOL and speed < VEL_TOL:
             settled_steps += 1
         else:
             settled_steps = 0
 
-        if settled_steps >= required_settled_steps:
-            stop_reason = f"End state reached at t = {sim_time:.2f}s (pos_err={pos_error:.4f}m, speed={speed:.4f}m/s)"
-            break
-
         if terminated or truncated:
-            stop_reason = f"Environment terminated early at t = {sim_time:.2f}s"
+            stop_reason = f"Environment terminated early at t = {sample_time:.2f}s"
+            run_status = "terminated"
             break
 
     env.close()
     print(stop_reason)
+    settled = run_status == "completed" and settled_steps >= required_settled_steps
+    print(f"Controller: {controller} | Control: {ctrl_freq} Hz | Final settled: {settled}")
     if actual_break_time is not None and sim_time > 0:
-        pct = 100.0 * actual_break_time / sim_time
-        print(f"Arm-break timing check: triggered at {actual_break_time:.2f}s / {sim_time:.2f}s ({pct:.1f}% of flight)")
+        pct = 100.0 * actual_break_time / sample_time
+        print(f"Arm-break timing check: triggered at {actual_break_time:.2f}s / {sample_time:.2f}s ({pct:.1f}% of flight)")
 
     df = pd.DataFrame(log_records)
+    df["run_status"] = run_status
+    df["final_settled"] = settled
+    os.makedirs(save_dir, exist_ok=True)
+    summary = compute_benchmark_metrics(df)
+    summary.update(controller=controller, control_hz=ctrl_freq, physics_hz=pyb_freq,
+                   duration_s=sample_time, payload_mass_kg=payload_mass, shift=shift,
+                   run_status=run_status, final_settled=settled,
+                   correction_limit=ctrl.correction_limit,
+                   position_kp=ctrl.P_COEFF_FOR.tolist(), position_ki=ctrl.I_COEFF_FOR.tolist(),
+                   position_kd=ctrl.D_COEFF_FOR.tolist(), attitude_kp=ctrl.P_COEFF_TOR.tolist(),
+                   attitude_ki=ctrl.I_COEFF_TOR.tolist(), attitude_kd=ctrl.D_COEFF_TOR.tolist())
+    # JSON null represents an undefined metric, such as recovery after failure.
+    summary = {key: None if isinstance(value, float) and not np.isfinite(value) else value
+               for key, value in summary.items()}
+    with open(os.path.join(save_dir, f"pid_{traj_type}_summary.json"), "w") as output:
+        json.dump(summary, output, indent=2)
     plot_and_save_results(df, traj_type, save_dir)
+    return df
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Run Crazyflie 2.1 PID baseline with mass-dependent local CoG shift.")
+    parser = argparse.ArgumentParser(description="Compare PID controllers on the CF2X model with an attached payload.")
     parser.add_argument(
         "--trajectory",
         type=str,
@@ -529,10 +700,14 @@ if __name__ == "__main__":
         "--payload-mass",
         type=float,
         default=DEFAULT_PAYLOAD_MASS,
-        help="Package mass in kg (default: 0.012 kg; CF2.1 max recommended payload is 0.015 kg)",
+        help="Package mass in kg (default: 0.0065 kg)",
     )
     parser.add_argument("--no-gui", action="store_true", help="Disable PyBullet 3D GUI for fast headless runs")
     parser.add_argument("--save-dir", type=str, default="results", help="Directory to save plots and CSV logs")
+    parser.add_argument("--controller", choices=["original", "improved"], default="improved")
+    parser.add_argument("--ctrl-freq", type=int, default=None, help="Override controller frequency; positive divisor of 240")
+    parser.add_argument("--duration", type=float, default=MAX_DURATION, help="Fixed evaluation length in seconds")
+    parser.add_argument("--no-shift", action="store_true", help="Keep the loaded payload centered")
     args = parser.parse_args()
 
     run_simulation(
@@ -540,10 +715,14 @@ if __name__ == "__main__":
         payload_mass=args.payload_mass,
         gui=not args.no_gui,
         save_dir=args.save_dir,
+        controller=args.controller,
+        ctrl_freq=args.ctrl_freq,
+        duration=args.duration,
+        shift=not args.no_shift,
     )
 
 
 """
 RUN AS:
-python PID_delta_CoG.py --trajectory (hover|line|figure8) --payload-mass 0.012
+python PID_delta_CoG.py --trajectory (hover|line|figure8) --payload-mass 0.0065
 """
