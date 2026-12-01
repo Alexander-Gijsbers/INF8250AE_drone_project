@@ -50,3 +50,26 @@ Trained models are shared separately; this source commit does not include one.
 PPO evaluation has run successfully on Windows. Initial PPO results
 showed larger tracking errors than the improved PID baseline.
 SAC training and performance require separate validation.
+
+## PPO settings and resumed training
+
+Current PPO defaults use a learning rate of 0.0001 and
+10 optimization epochs per rollout. These apply to both fresh
+and resumed training.
+
+Override them using:
+- `--learning-rate`: optimizer learning rate.
+- `--ppo-epochs`: PPO optimization epochs per rollout.
+
+When using `--resume`, the selected learning rate and PPO epoch
+count are applied to the loaded model. Other settings, including
+the network architecture, are retained from the checkpoint.
+
+`--steps` requests additional training steps when resuming;
+collection may round this up to complete a rollout.
+
+Each run writes `training_config.json`, recording the requested
+configuration and effective model settings.
+
+Use a separate output directory for each experiment to preserve
+its configuration and results.
