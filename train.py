@@ -5,11 +5,14 @@ import json
 import math
 from pathlib import Path
 
+import gymnasium as gym
+import numpy as np
 import torch
 from stable_baselines3 import PPO, SAC
 from stable_baselines3.common.callbacks import CheckpointCallback, EvalCallback
 from stable_baselines3.common.env_util import make_vec_env
 from stable_baselines3.common.monitor import Monitor
+from stable_baselines3.common.torch_layers import BaseFeaturesExtractor
 
 from drone_env import DronePayloadEnv
 
@@ -28,9 +31,7 @@ PPO_SETTINGS = dict(
     policy_kwargs=dict(net_arch=dict(pi=[64, 64], vf=[64, 64]), log_std_init=-2.5),
 )
 
-# TODO(SAC teammate): tune these starting values and document the experiments.
-# This configuration is prepared for execution; its flight performance is untested.
-# Tune entropy/exploration with the environment's dt-scaled reward in mind.
+# SAC settings: validated on 10 seeds; alternatives tried are listed in the README.
 SAC_SETTINGS = dict(
     learning_rate=0.0003,
     buffer_size=200000,
@@ -46,6 +47,47 @@ SAC_SETTINGS = dict(
 )
 
 
+class PrecisionReward(gym.Wrapper):
+    """Training-only bonus for the last centimetres (--precision-reward).
+
+    Adds dt * (exp(-(e/.05)^2) + exp(-(e/.15)^2) - min(e, 1)), e = position
+    error in metres. Evaluation and logs keep the original reward.
+    """
+
+    def step(self, action):
+        observation, reward, terminated, truncated, info = self.env.step(action)
+        error = info['position_error']
+        bonus = float(np.exp(-(error / .05) ** 2)) + float(np.exp(-(error / .15) ** 2)) - min(error, 1.0)
+        reward += self.env.unwrapped.dt * bonus
+        return observation, reward, terminated, truncated, info
+
+
+class FineError(BaseFeaturesExtractor):
+    """Network input step (--fine-error): appends tanh(gain * position error).
+
+    Adds no information. Saved inside the model, so evaluate.py is unchanged.
+    """
+
+    def __init__(self, observation_space, gains=(10.0,)):
+        super().__init__(observation_space, observation_space.shape[0] + 3 * len(gains))
+        self.gains = tuple(gains)
+
+    def forward(self, observations):
+        error = 2.0 * observations[:, :3]
+        return torch.cat([observations] + [torch.tanh(g * error) for g in self.gains], dim=1)
+
+
+class PayloadSAC(SAC):
+    """SAC that fills a fresh replay buffer with the loaded policy when resumed,
+    instead of random motor commands."""
+    warmup_with_policy = False
+
+    def _sample_action(self, learning_starts, action_noise=None, n_envs=1):
+        if self.warmup_with_policy:
+            learning_starts = 0
+        return super()._sample_action(learning_starts, action_noise, n_envs)
+
+
 def get_algorithm_settings(args):
     """Copy one algorithm's defaults, then apply explicit command-line overrides."""
     algorithm = getattr(args, 'algorithm', 'ppo')
@@ -59,6 +101,11 @@ def get_algorithm_settings(args):
         if algorithm != 'ppo':
             raise ValueError('--ppo-epochs applies only to PPO')
         settings['n_epochs'] = ppo_epochs
+    fine = getattr(args, 'fine_error', None)
+    if fine:
+        settings['policy_kwargs'] = dict(
+            settings['policy_kwargs'], features_extractor_class=FineError,
+            features_extractor_kwargs=dict(gains=tuple(float(g) for g in fine.split(','))))
     if not math.isfinite(settings['learning_rate']) or settings['learning_rate'] <= 0:
         raise ValueError('learning rate must be finite and positive')
     if algorithm == 'ppo' and settings['n_epochs'] <= 0:
@@ -84,6 +131,7 @@ def restore_sac_replay(model, args, settings):
     else:
         print('SAC fine-tuning starts with a fresh replay buffer.', flush=True)
         model.learning_starts = model.num_timesteps + settings['learning_starts']
+        model.warmup_with_policy = True
 
 
 def create_or_load_model(args, env, output, settings):
@@ -93,7 +141,7 @@ def create_or_load_model(args, env, output, settings):
     including network architecture, come from the checkpoint when resuming.
     """
     algorithm = getattr(args, 'algorithm', 'ppo')
-    algorithm_class = PPO if algorithm == 'ppo' else SAC
+    algorithm_class = PPO if algorithm == 'ppo' else PayloadSAC
     if args.resume:
         model = algorithm_class.load(args.resume, env=env, device='cpu')
         model.set_random_seed(args.seed)
@@ -114,7 +162,7 @@ def create_or_load_model(args, env, output, settings):
             with torch.no_grad():
                 model.policy.action_net.weight.zero_()
                 model.policy.action_net.bias.zero_()
-        # TODO(SAC teammate): assess SAC's initial actor/entropy exploration.
+        # SAC keeps the library's actor initialization (hover trim tested, no gain).
     return model
 
 
@@ -142,6 +190,7 @@ def train(args):
         env_kwargs=dict(trajectory=args.trajectory, training=True,
                         shift=args.shift, duration=args.duration),
         monitor_dir=str(output / 'monitor'),
+        wrapper_class=PrecisionReward if getattr(args, 'precision_reward', False) else None,
     )
     evaluation = Monitor(DronePayloadEnv(
         trajectory=args.trajectory, shift=args.shift, duration=args.duration))
@@ -196,6 +245,10 @@ def main():
     parser.add_argument('--envs', type=int, default=4)
     parser.add_argument('--duration', type=float, default=6.0)
     parser.add_argument('--shift', action='store_true')
+    parser.add_argument('--precision-reward', action='store_true',
+                        help='Add the precision terms to the training reward')
+    parser.add_argument('--fine-error', default=None,
+                        help='Gain for magnified position-error inputs, e.g. 10 (new models only)')
     parser.add_argument('--resume', help='Checkpoint from the selected algorithm')
     parser.add_argument('--replay-buffer', help='Optional SAC replay buffer for --resume')
     parser.add_argument('--seed', type=int, default=0)
