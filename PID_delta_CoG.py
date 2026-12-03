@@ -40,6 +40,64 @@ BREAK_TIMES = {
     "figure8": 3.5,
 }
 
+_DEFAULT_RNG = np.random.default_rng()
+_SEEDED_RNGS: dict[int, np.random.Generator] = {}
+
+
+def randomize_scenario(
+    seed: int | None = None,
+    traj_type: str = "figure8",
+    duration: float = MAX_DURATION,
+) -> tuple[float, np.ndarray, float]:
+    """Return a fresh (payload_mass, post_break_pkg_pos, break_time) on every call.
+
+    When an integer `seed` is provided, its generator state persists across calls
+    so repeated calls with the same seed return distinct scenarios reproducibly.
+    """
+    if traj_type not in BREAK_TIMES:
+        raise ValueError(f"Unknown trajectory type: {traj_type}")
+    if not np.isfinite(duration) or duration <= 0:
+        raise ValueError("duration must be finite and positive")
+
+    if seed is None:
+        rng = _DEFAULT_RNG
+    else:
+        if isinstance(seed, bool) or not isinstance(seed, (int, np.integer)):
+            raise TypeError("seed must be an int or None")
+        seed_key = int(seed)
+        if seed_key not in _SEEDED_RNGS:
+            _SEEDED_RNGS[seed_key] = np.random.default_rng(seed_key)
+        rng = _SEEDED_RNGS[seed_key]
+
+    # 1. Randomized package mass [kg] (3.0 g to 10.0 g)
+    payload_mass = float(rng.uniform(0.003, 0.010))
+
+    # 2. Randomized 3D post-break package position [m] (4.0 mm to 10.0 mm radial offset)
+    shift_radius = float(rng.uniform(0.004, 0.010))
+    shift_angle = float(rng.uniform(0.0, 2.0 * np.pi))
+    post_break_pkg_pos = np.array(
+        [
+            shift_radius * np.cos(shift_angle),
+            shift_radius * np.sin(shift_angle),
+            float(rng.uniform(-0.022, -0.017)),
+        ],
+        dtype=float,
+    )
+
+    # 3. Randomized arm-break time [s], bounded to fit inside `duration`
+    if traj_type == "hover":
+        t_min = min(1.0, 0.35 * duration)
+        t_max = max(t_min + 0.2, duration - 1.5)
+    else:
+        t_min = min(TAKEOFF_TIME + 0.5, 0.4 * duration)
+        t_max = max(
+            t_min + 0.2,
+            min(TAKEOFF_TIME + FLIGHT_DURATION - 1.5, duration - 1.5),
+        )
+    break_time = float(rng.uniform(t_min, t_max))
+
+    return payload_mass, post_break_pkg_pos, break_time
+
 
 class PackagePayloadAviary(CtrlAviary):
     """Single CF2X carrying a rigid payload through a fixed PyBullet joint.
@@ -375,7 +433,7 @@ def plot_and_save_results(df: pd.DataFrame, traj_type: str, save_dir: str):
     elapsed = df["time"].iloc[-1]
     controller_label = df["controller"].iloc[0] if "controller" in df else "original"
     total_g = df["total_mass"].iloc[-1] * 1000.0
-    final_cog_y_mm = df["cog_y"].iloc[-1] * 1000.0
+    final_cog_xy_mm = np.hypot(df["cog_x"].iloc[-1], df["cog_y"].iloc[-1]) * 1000.0
 
     # Locate the exact row where the 2 arms let loose
     break_rows = df[df["arms_broken"]]
@@ -389,7 +447,7 @@ def plot_and_save_results(df: pd.DataFrame, traj_type: str, save_dir: str):
     # Create figure: 3D view on left, XYZ subplots on right
     fig = plt.figure(figsize=(14, 6))
     fig.suptitle(
-        f"PID {controller_label} (CF2X payload model {total_g:.1f}g, System Y-CoG: {final_cog_y_mm:.2f}mm) — '{traj_type}' | "
+        f"PID {controller_label} (CF2X payload model {total_g:.1f}g, XY-CoG: {final_cog_xy_mm:.2f}mm) — '{traj_type}' | "
         f"3D RMSE: {metrics['total_rmse']:.4f} m | Peak Post-Break Err: {metrics['peak_post_err']:.4f} m",
         fontsize=12.5,
         fontweight="bold",
@@ -444,7 +502,7 @@ def plot_and_save_results(df: pd.DataFrame, traj_type: str, save_dir: str):
                 color="darkorange",
                 linestyle=":",
                 linewidth=1.8,
-                label=f"2 Arms Loose (CoG Y: {final_cog_y_mm:.2f}mm)",
+                label=f"2 Arms Loose (XY-CoG: {final_cog_xy_mm:.2f}mm)",
             )
         ax.set_ylabel(ylabel)
         ax.grid(True, alpha=0.3)
@@ -476,13 +534,12 @@ def plot_and_save_results(df: pd.DataFrame, traj_type: str, save_dir: str):
 
 def run_simulation(
     traj_type: str = "figure8",
-    payload_mass: float = DEFAULT_PAYLOAD_MASS,
     gui: bool = True,
     save_dir: str = "results",
     controller: str = "improved",
     ctrl_freq: int | None = None,
     duration: float = MAX_DURATION,
-    shift: bool = True,
+    seed: int | None = None,
 ):
     if controller not in ("original", "improved"):
         raise ValueError("controller must be original or improved")
@@ -492,6 +549,13 @@ def run_simulation(
         raise ValueError("ctrl_freq must be a positive divisor of 240 Hz")
     if not np.isfinite(duration) or duration <= 0:
         raise ValueError("duration must be finite and positive")
+
+    payload_mass, post_pkg_pos, break_time = randomize_scenario(
+        seed=seed,
+        traj_type=traj_type,
+        duration=duration,
+    )
+
     pyb_freq = 240
     init_xyz = np.array([[0.0, 0.0, 0.05]])
 
@@ -503,6 +567,7 @@ def run_simulation(
         pyb_freq=pyb_freq,
         ctrl_freq=ctrl_freq,
         payload_mass=payload_mass,
+        post_break_pkg_pos=post_pkg_pos,
         gui=gui,
         record=False,
     )
@@ -532,7 +597,6 @@ def run_simulation(
         )
         draw_reference_trajectory(env.CLIENT, traj_type)
 
-    break_time = BREAK_TIMES[traj_type]
     max_steps = max(1, int(np.ceil(duration * ctrl_freq)))
     required_settled_steps = int(SETTLE_TIME * ctrl_freq)
     settled_steps = 0
@@ -549,7 +613,7 @@ def run_simulation(
         sim_time = i / ctrl_freq
 
         # Trigger 2 left arms letting loose -> package shifts right (-Y), dynamically shifting system CoG
-        if shift and not env.arms_broken and sim_time >= break_time:
+        if not env.arms_broken and sim_time >= break_time:
             prev_cog_mm = (env.local_cog * 1000).round(2).tolist()
             env.trigger_arm_break(broken=True)
             new_cog_mm = (env.local_cog * 1000).round(2).tolist()
@@ -672,7 +736,9 @@ def run_simulation(
     os.makedirs(save_dir, exist_ok=True)
     summary = compute_benchmark_metrics(df)
     summary.update(controller=controller, control_hz=ctrl_freq, physics_hz=pyb_freq,
-                   duration_s=sample_time, payload_mass_kg=payload_mass, shift=shift,
+                   duration_s=sample_time, payload_mass_kg=payload_mass, shift=True,
+                   seed=seed, post_break_pkg_pos_m=post_pkg_pos.tolist(),
+                   scheduled_break_time_s=break_time,
                    run_status=run_status, final_settled=settled,
                    correction_limit=ctrl.correction_limit,
                    position_kp=ctrl.P_COEFF_FOR.tolist(), position_ki=ctrl.I_COEFF_FOR.tolist(),
@@ -688,7 +754,7 @@ def run_simulation(
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Compare PID controllers on the CF2X model with an attached payload.")
+    parser = argparse.ArgumentParser(description="Run PID baseline with randomized payload mass, shift, and break time.")
     parser.add_argument(
         "--trajectory",
         type=str,
@@ -696,29 +762,22 @@ if __name__ == "__main__":
         choices=["hover", "line", "figure8"],
         help="Trajectory type to track (hover, line, figure8)",
     )
-    parser.add_argument(
-        "--payload-mass",
-        type=float,
-        default=DEFAULT_PAYLOAD_MASS,
-        help="Package mass in kg (default: 0.0065 kg)",
-    )
-    parser.add_argument("--no-gui", action="store_true", help="Disable PyBullet 3D GUI for fast headless runs")
-    parser.add_argument("--save-dir", type=str, default="results", help="Directory to save plots and CSV logs")
+    parser.add_argument("--seed", type=int, default=None, help="Random seed for scenario sampling")
+    parser.add_argument("--duration", type=float, default=MAX_DURATION, help="Fixed evaluation length in seconds")
     parser.add_argument("--controller", choices=["original", "improved"], default="improved")
     parser.add_argument("--ctrl-freq", type=int, default=None, help="Override controller frequency; positive divisor of 240")
-    parser.add_argument("--duration", type=float, default=MAX_DURATION, help="Fixed evaluation length in seconds")
-    parser.add_argument("--no-shift", action="store_true", help="Keep the loaded payload centered")
+    parser.add_argument("--no-gui", action="store_true", help="Disable PyBullet 3D GUI for fast headless runs")
+    parser.add_argument("--save-dir", type=str, default="results", help="Directory to save plots and CSV logs")
     args = parser.parse_args()
 
     run_simulation(
         traj_type=args.trajectory,
-        payload_mass=args.payload_mass,
         gui=not args.no_gui,
         save_dir=args.save_dir,
         controller=args.controller,
         ctrl_freq=args.ctrl_freq,
         duration=args.duration,
-        shift=not args.no_shift,
+        seed=args.seed,
     )
 
 
