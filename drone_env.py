@@ -6,10 +6,19 @@ import gymnasium as gym
 import numpy as np
 import pybullet as p
 from gymnasium import spaces
+from experiment_protocol import (
+    EVALUATION_DURATION_S, CONTROL_HZ, PHYSICS_HZ, INITIAL_XYZ_M,
+    INITIAL_RPY_RAD, HOVER_SHIFT_TIME_S, FAILURE_GRACE_S,
+    MIN_ALTITUDE_M, MAX_ROLL_PITCH_RAD, MAX_POSITION_ERROR_M,
+    TRAINING_SCENARIOS_VERSION, sample_mixed_hover_scenario,
+    REWARD_VERSIONS, compute_control_reward, observation_configuration,
+    payload_displacement_features,
+    TRAIN_HORIZONTAL_SHIFT_MM, TRAIN_VERTICAL_SHIFT_MM, CARDINAL_DIRECTIONS,
+)
 
 from PID_delta_CoG import (
     PackagePayloadAviary, DroneModel, Physics, BREAK_TIMES,
-    get_trajectory_point, get_trajectory_velocity, draw_reference_trajectory,
+    get_trajectory_point, get_trajectory_velocity, draw_reference_trajectory, INITIAL_PKG_POS, POST_BREAK_PKG_POS,
 )
 
 
@@ -19,13 +28,22 @@ class DronePayloadEnv(gym.Env):
     Observations (26 floats) contain world position error, world velocity,
     reference velocity, body rotation matrix, body angular velocity,
     previous normalized motor command, and measured mass relative to 35.5 g.
-    The attachment position and failure flag are hidden from the policy.
+    With observe_payload=True, three actual payload-displacement values are
+    appended, scaled by 10 mm. They are zero before the event (29 floats total).
+    With observe_payload=False, the original 26-value layout is preserved.
     Actions command four RPMs, mapped continuously around known hover trim.
+
+    near_target_probability optionally replaces a fraction of training resets
+    with mildly perturbed airborne starts carrying an already-offset payload.
+    It is disabled by default and forbidden in evaluation environments.
     """
     metadata = {"render_modes": ["human"], "render_fps": 120}
 
     def __init__(self, trajectory="figure8", training=False, shift=True,
-                 payload_mass=0.0065, duration=14.0, render_mode=None):
+                 payload_mass=0.0065, duration=EVALUATION_DURATION_S, render_mode=None,
+                 shift_time=None, payload_displacement=None,
+                 training_scenarios="legacy", reward_version="R1",
+                 observe_payload=False, near_target_probability=0.0):
         super().__init__()
         if trajectory not in ("hover", "line", "figure8"):
             raise ValueError("trajectory must be hover, line, or figure8")
@@ -35,17 +53,67 @@ class DronePayloadEnv(gym.Env):
             raise ValueError("payload_mass must be finite and nonnegative")
         if render_mode not in (None, "human"):
             raise ValueError("render_mode must be None or human")
+        if reward_version not in REWARD_VERSIONS:
+            raise ValueError(f"reward_version must be one of {REWARD_VERSIONS}")
+        self.reward_version = reward_version
+        self.observe_payload = bool(observe_payload)
+        self.observation_config = observation_configuration(self.observe_payload)
         self.trajectory = trajectory
         self.training = training
+        if training_scenarios not in ("legacy", TRAINING_SCENARIOS_VERSION):
+            raise ValueError("Unknown training scenario recipe")
+        if training_scenarios == TRAINING_SCENARIOS_VERSION and trajectory != "hover":
+            raise ValueError("The mixed-hover recipe requires trajectory=hover")
+        self.training_scenarios = training_scenarios
+        if (not np.isfinite(near_target_probability)
+                or not 0 <= near_target_probability <= 1):
+            raise ValueError("near_target_probability must be finite and in [0, 1]")
+        if near_target_probability and (
+                not training or trajectory != "hover" or not shift
+                or training_scenarios != TRAINING_SCENARIOS_VERSION):
+            raise ValueError("Near-target resets require mixed-hover training with shift=True")
+        self.near_target_probability = float(near_target_probability)
+        self._near_target_rng = None
+        self.training_reset_counts = dict(normal=0, near_target=0)
         self.shift = shift
         self.payload_mass = payload_mass
         self.duration = duration
         self.render_mode = render_mode
-        self.control_hz = 120
+        self.shift_time_override = (
+            None if shift_time is None else float(shift_time)
+        )
+
+        if self.shift_time_override is not None:
+            if (
+                    not np.isfinite(self.shift_time_override)
+                    or self.shift_time_override < 0
+            ):
+                raise ValueError("shift_time must be finite and nonnegative")
+
+            if self.shift and self.shift_time_override >= self.duration:
+                raise ValueError("shift_time must occur before the episode ends")
+
+        if payload_displacement is None:
+            payload_displacement = POST_BREAK_PKG_POS - INITIAL_PKG_POS
+
+        displacement = np.asarray(payload_displacement, dtype=float)
+
+        if displacement.shape != (3,) or not np.all(np.isfinite(displacement)):
+            raise ValueError("payload_displacement must contain three finite values")
+
+        self.payload_displacement = displacement.copy()
+        self.initial_pkg_pos = INITIAL_PKG_POS.copy()
+        self.post_break_pkg_pos = (
+                self.initial_pkg_pos + self.payload_displacement
+        )
+        self.control_hz = CONTROL_HZ
         self.dt = 1.0 / self.control_hz
         self.max_steps = int(np.ceil(duration * self.control_hz))
         self.action_space = spaces.Box(-1.0, 1.0, shape=(4,), dtype=np.float32)
-        self.observation_space = spaces.Box(-np.inf, np.inf, shape=(26,), dtype=np.float32)
+        self.observation_space = spaces.Box(
+            -np.inf, np.inf, shape=(self.observation_config["observation_size"],),
+            dtype=np.float32,
+        )
         self.plant = None
         self.previous_action = np.zeros(4)
         self.steps = 0
@@ -53,34 +121,89 @@ class DronePayloadEnv(gym.Env):
 
     def reset(self, *, seed=None, options=None):
         super().reset(seed=seed)
+        # A separate RNG leaves the normal scenario stream unchanged. A zero
+        # probability takes the original reset path without extra random draws.
+        if self.near_target_probability and (seed is not None or self._near_target_rng is None):
+            self._near_target_rng = np.random.default_rng(
+                np.random.SeedSequence(seed, spawn_key=(8250,)))
+        self.near_target_reset = bool(
+            self.near_target_probability
+            and self._near_target_rng.random() < self.near_target_probability)
         mass = self.payload_mass
-        xyz = np.array([0.0, 0.0, 0.05])
-        rpy = np.zeros(3)
-        if self.training:
-            mass = self.np_random.uniform(0.004, 0.008)
-            # Hover curriculum begins airborne; tracking includes real takeoffs.
-            if self.trajectory == "hover":
-                xyz = self.np_random.uniform([-.05, -.05, .8], [.05, .05, 1.2])
-                rpy = self.np_random.uniform(-.01, .01, size=3)
+        xyz = np.array(INITIAL_XYZ_M, dtype=float)
+        rpy = np.array(INITIAL_RPY_RAD, dtype=float)
         self.shift_enabled = self.shift
-        self.shift_time = BREAK_TIMES[self.trajectory]
-        if self.training and self.shift:
-            self.shift_enabled = bool(self.np_random.random() < .75)
-            self.shift_time += self.np_random.uniform(-.3, .3)
+        self.shift_time = (
+            (HOVER_SHIFT_TIME_S if self.trajectory == "hover"
+             else BREAK_TIMES[self.trajectory])
+            if self.shift_time_override is None
+            else self.shift_time_override
+        )
+        self.actual_shift_time = None
+        if self.training and self.training_scenarios == TRAINING_SCENARIOS_VERSION:
+            scenario = sample_mixed_hover_scenario(
+                self.np_random, allow_shift=self.shift, duration_s=self.duration)
+            mass = scenario["payload_mass"]
+            self.shift_enabled = scenario["shift"]
+            self.shift_time = scenario["shift_time"]
+            self.payload_displacement = scenario["payload_displacement"].copy()
+            self.post_break_pkg_pos = self.initial_pkg_pos + self.payload_displacement
+        elif self.training:
+            mass = self.np_random.uniform(0.004, 0.008)
+            if self.shift:
+                self.shift_enabled = bool(self.np_random.random() < .75)
+                self.shift_time += self.np_random.uniform(-.3, .3)
+        if self.near_target_reset:
+            rng = self._near_target_rng
+            target, _ = get_trajectory_point("hover", 0.0)
+            xyz = target + rng.uniform(-0.05, 0.05, size=3)
+            rpy = rng.uniform(-np.deg2rad(3.0), np.deg2rad(3.0), size=3)
+            # Draw from the same offset range as normal training, but start in
+            # the final configuration instead of scheduling another event.
+            _, direction = CARDINAL_DIRECTIONS[int(rng.integers(len(CARDINAL_DIRECTIONS)))]
+            distance_m = float(rng.uniform(*TRAIN_HORIZONTAL_SHIFT_MM)) / 1000.0
+            self.payload_displacement = np.array([
+                distance_m * direction[0], distance_m * direction[1],
+                TRAIN_VERTICAL_SHIFT_MM / 1000.0,
+            ])
+            self.post_break_pkg_pos = self.initial_pkg_pos + self.payload_displacement
+            self.shift_enabled = True
+            self.shift_time = 0.0
+            self.actual_shift_time = 0.0
         with contextlib.redirect_stdout(io.StringIO()):
             if self.plant is None:
                 self.plant = PackagePayloadAviary(
                     drone_model=DroneModel.CF2X, num_drones=1,
                     initial_xyzs=xyz[None, :], initial_rpys=rpy[None, :],
-                    physics=Physics.PYB, pyb_freq=240, ctrl_freq=self.control_hz,
+                    physics=Physics.PYB, pyb_freq=PHYSICS_HZ, ctrl_freq=self.control_hz,
                     gui=self.render_mode == "human", payload_mass=mass,
                     record=False, user_debug_gui=False,
+                    initial_pkg_pos=self.initial_pkg_pos,
+                    post_break_pkg_pos=self.post_break_pkg_pos,
                 )
             self.plant.INIT_XYZS = xyz[None, :]
             self.plant.INIT_RPYS = rpy[None, :]
             self.plant.payload_mass = mass
+            # A reused PyBullet plant must receive this episode's geometry too.
+            self.plant.initial_pkg_pos = self.initial_pkg_pos.copy()
+            self.plant.post_break_pkg_pos = self.post_break_pkg_pos.copy()
             obs, _ = self.plant.reset(seed=seed)
-        self.state = obs[0].copy()
+        if self.near_target_reset:
+            # Set the drone twist first, then recreate the rigid attachment so
+            # the package receives v + omega x offset and a matching pose.
+            p.resetBaseVelocity(
+                self.plant.DRONE_IDS[0],
+                linearVelocity=self._near_target_rng.uniform(-0.05, 0.05, size=3).tolist(),
+                angularVelocity=self._near_target_rng.uniform(-0.1, 0.1, size=3).tolist(),
+                physicsClientId=self.plant.CLIENT,
+            )
+            self.plant.update_package_state(arms_broken=True)
+            self.plant._updateAndStoreKinematicInformation()
+            self.state = self.plant._getDroneStateVector(0).copy()
+        else:
+            self.state = obs[0].copy()
+        if self.training:
+            self.training_reset_counts["near_target" if self.near_target_reset else "normal"] += 1
         if self.render_mode == "human":
             p.resetDebugVisualizerCamera(
                 cameraDistance=3.2, cameraYaw=45, cameraPitch=-30,
@@ -115,7 +238,7 @@ class DronePayloadEnv(gym.Env):
         target_vel = get_trajectory_velocity(self.trajectory, t)
         rotation = np.array(p.getMatrixFromQuaternion(self.state[3:7])).reshape(3, 3)
         # Fixed physical scaling is identical during training and evaluation.
-        return np.concatenate([
+        observation = np.concatenate([
             (target - self.state[:3]) / 2.0,
             self.state[10:13] / 3.0,
             target_vel / 3.0,
@@ -124,6 +247,11 @@ class DronePayloadEnv(gym.Env):
             self.previous_action,
             [self.plant.total_mass / .0355],
         ]).astype(np.float32)
+        if self.observe_payload:
+            displacement = payload_displacement_features(
+                self.plant.current_pkg_pos, self.plant.initial_pkg_pos)
+            observation = np.concatenate([observation, displacement])
+        return observation
 
     def _info(self, failed):
         t = self.steps * self.dt
@@ -131,7 +259,10 @@ class DronePayloadEnv(gym.Env):
         return dict(time=t, position_error=float(np.linalg.norm(self.state[:3] - target)),
                     failed=failed, arms_broken=self.plant.arms_broken,
                     target=target.copy(), state=self.state.copy(),
-                    total_mass=self.plant.total_mass)
+                    total_mass=self.plant.total_mass, reward_version=self.reward_version,
+                    observe_payload=self.observe_payload,
+                    observation_size=self.observation_config["observation_size"],
+                    training_reset_mode=("near_target" if self.near_target_reset else "normal"))
 
     def step(self, action):
         if self.finished:
@@ -141,8 +272,9 @@ class DronePayloadEnv(gym.Env):
             raise ValueError("Action must contain four finite values")
         action = np.clip(action, -1, 1)
         t = self.steps * self.dt
-        if self.shift_enabled and not self.plant.arms_broken and t >= self.shift_time:
+        if self.shift_enabled and not self.plant.arms_broken and t + 1e-9 >= self.shift_time:
             self.plant.trigger_arm_break()
+            self.actual_shift_time = t
         rpm = self.action_to_rpm(action)
         obs, _, _, _, _ = self.plant.step(rpm[None, :])
         self.state = obs[0].copy()
@@ -153,18 +285,14 @@ class DronePayloadEnv(gym.Env):
         target_vel = get_trajectory_velocity(self.trajectory, sample_time)
         error = self.state[:3] - target
         velocity_error = self.state[10:13] - target_vel
-        # Bounded tracking rewards make continued recovery preferable to
-        # ending a difficult episode to avoid accumulating large costs.
-        position_score = np.exp(-2.0 * np.dot(error, error))
-        velocity_score = np.exp(-.5 * np.dot(velocity_error, velocity_error))
-        attitude_score = np.exp(-2.0 * np.dot(self.state[7:9], self.state[7:9]))
-        reward = float(self.dt * (
-            position_score + .25 * velocity_score + .1 * attitude_score
-            - .01 * np.mean(action**2)
-        ))
-        ground_or_tilt = (sample_time > .5 and
-                          (self.state[2] < .03 or np.max(np.abs(self.state[7:9])) > 1.05))
-        out_of_bounds = np.linalg.norm(error) > 5.0
+        reward = compute_control_reward(
+            error, velocity_error, self.state[7:9], action, self.dt,
+            reward_version=self.reward_version,
+        )
+        ground_or_tilt = (sample_time > FAILURE_GRACE_S and
+                          (self.state[2] < MIN_ALTITUDE_M
+                           or np.max(np.abs(self.state[7:9])) > MAX_ROLL_PITCH_RAD))
+        out_of_bounds = np.linalg.norm(error) > MAX_POSITION_ERROR_M
         failed = bool(ground_or_tilt or out_of_bounds)
         if failed:
             reward -= 1.0

@@ -1,0 +1,69 @@
+{
+  "protocol_version": "hover_recovery_v1",
+  "unique_pid_flights": 2,
+  "settings": {
+    "duration": 20.0,
+    "seed": 10000,
+    "deterministic": true,
+    "control_hz": 120,
+    "physics_hz": 240,
+    "initial_xyz_m": [
+      0.0,
+      0.0,
+      0.05
+    ],
+    "initial_rpy_rad": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "position_tolerance_m": 0.05,
+    "speed_tolerance_m_s": 0.05,
+    "dwell_s": 0.5
+  },
+  "suite_version": "figure8_transfer_reference_v1",
+  "definition_source": "INF8250AE_shared_protocol.md sections 40, 46-47; known development reference cases",
+  "status": "Shared physical cases; learned-policy counts are derived from the provided model manifest",
+  "tracking_metrics": {
+    "version": "moving_path_missing5m_v1",
+    "primary_metric": "moving_tracking_rmse_m",
+    "moving_interval_s": [
+      2.0,
+      10.0
+    ],
+    "end_exclusive": true,
+    "missing_sample_error_m": 5.0
+  },
+  "cases": [
+    {
+      "case_id": "figure8_centered_8g",
+      "split": "figure8_transfer_reference",
+      "trajectory": "figure8",
+      "payload_mass": 0.008,
+      "shift": false,
+      "shift_time": null,
+      "payload_displacement": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "known_development_reference": true,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "figure8_shifted_8g_minus_y_7.5mm_t3.5",
+      "split": "figure8_transfer_reference",
+      "trajectory": "figure8",
+      "payload_mass": 0.008,
+      "shift": true,
+      "shift_time": 3.5,
+      "payload_displacement": [
+        0.0,
+        -0.0075,
+        -0.006
+      ],
+      "known_development_reference": true,
+      "horizontal_magnitude_outside_training_range": false
+    }
+  ]
+}
