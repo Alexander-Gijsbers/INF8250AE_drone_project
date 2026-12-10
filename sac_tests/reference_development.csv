@@ -1,0 +1,151 @@
+version,model,seed,trajectory,failed,duration_s,rmse_cm
+team,best checkpoint,0,hover,False,14.000000,87.479525
+team,best checkpoint,0,line,False,14.000000,95.329206
+team,best checkpoint,0,figure8,False,14.000000,104.298037
+team,best checkpoint,1,hover,False,14.000000,34.962782
+team,best checkpoint,1,line,False,14.000000,32.174983
+team,best checkpoint,1,figure8,False,14.000000,39.860034
+team,best checkpoint,2,hover,False,14.000000,19.640817
+team,best checkpoint,2,line,False,14.000000,16.947226
+team,best checkpoint,2,figure8,False,14.000000,33.058983
+team,best checkpoint,3,hover,False,14.000000,23.067598
+team,best checkpoint,3,line,False,14.000000,27.128309
+team,best checkpoint,3,figure8,False,14.000000,36.338253
+team,best checkpoint,4,hover,False,14.000000,29.368548
+team,best checkpoint,4,line,False,14.000000,24.965053
+team,best checkpoint,4,figure8,False,14.000000,30.799646
+team,best checkpoint,5,hover,False,14.000000,19.723436
+team,best checkpoint,5,line,False,14.000000,23.885959
+team,best checkpoint,5,figure8,False,14.000000,32.126729
+team,best checkpoint,6,hover,False,14.000000,37.960470
+team,best checkpoint,6,line,False,14.000000,33.526445
+team,best checkpoint,6,figure8,False,14.000000,35.383622
+team,best checkpoint,7,hover,False,14.000000,16.249361
+team,best checkpoint,7,line,False,14.000000,17.647086
+team,best checkpoint,7,figure8,False,14.000000,30.793454
+team,best checkpoint,8,hover,False,14.000000,16.429759
+team,best checkpoint,8,line,False,14.000000,23.313244
+team,best checkpoint,8,figure8,False,14.000000,29.213972
+team,best checkpoint,9,hover,False,14.000000,24.359303
+team,best checkpoint,9,line,False,14.000000,30.964025
+team,best checkpoint,9,figure8,False,14.000000,27.656569
+precision,best checkpoint,0,hover,False,14.000000,1.972851
+precision,best checkpoint,0,line,False,14.000000,3.070104
+precision,best checkpoint,0,figure8,False,14.000000,6.374819
+precision,best checkpoint,1,hover,False,14.000000,10.089320
+precision,best checkpoint,1,line,False,14.000000,12.280670
+precision,best checkpoint,1,figure8,False,14.000000,9.476077
+precision,best checkpoint,2,hover,False,14.000000,13.835871
+precision,best checkpoint,2,line,False,14.000000,9.351175
+precision,best checkpoint,2,figure8,False,14.000000,15.726708
+precision,best checkpoint,3,hover,False,14.000000,8.377902
+precision,best checkpoint,3,line,False,14.000000,2.984657
+precision,best checkpoint,3,figure8,False,14.000000,8.643810
+precision,best checkpoint,4,hover,False,14.000000,3.959201
+precision,best checkpoint,4,line,False,14.000000,3.266064
+precision,best checkpoint,4,figure8,False,14.000000,12.227892
+precision,best checkpoint,5,hover,False,14.000000,7.150805
+precision,best checkpoint,5,line,False,14.000000,10.898949
+precision,best checkpoint,5,figure8,False,14.000000,14.572553
+precision,best checkpoint,6,hover,False,14.000000,5.885806
+precision,best checkpoint,6,line,False,14.000000,5.018742
+precision,best checkpoint,6,figure8,False,14.000000,12.070020
+precision,best checkpoint,7,hover,False,14.000000,7.730980
+precision,best checkpoint,7,line,False,14.000000,8.081827
+precision,best checkpoint,7,figure8,False,14.000000,12.127399
+precision,best checkpoint,8,hover,False,14.000000,2.177917
+precision,best checkpoint,8,line,False,14.000000,2.645000
+precision,best checkpoint,8,figure8,False,14.000000,8.798668
+precision,best checkpoint,9,hover,False,14.000000,8.242038
+precision,best checkpoint,9,line,False,14.000000,11.905282
+precision,best checkpoint,9,figure8,False,14.000000,13.779663
+reported,best checkpoint,0,hover,False,14.000000,2.435880
+reported,best checkpoint,0,line,False,14.000000,2.306547
+reported,best checkpoint,0,figure8,False,14.000000,4.226067
+reported,best checkpoint,1,hover,False,14.000000,1.812289
+reported,best checkpoint,1,line,False,14.000000,2.979653
+reported,best checkpoint,1,figure8,True,10.125000,3.251960
+reported,best checkpoint,2,hover,False,14.000000,4.681869
+reported,best checkpoint,2,line,False,14.000000,3.484083
+reported,best checkpoint,2,figure8,False,14.000000,7.447586
+reported,best checkpoint,3,hover,False,14.000000,0.676467
+reported,best checkpoint,3,line,False,14.000000,1.120229
+reported,best checkpoint,3,figure8,False,14.000000,2.762082
+reported,best checkpoint,4,hover,False,14.000000,3.555704
+reported,best checkpoint,4,line,False,14.000000,2.797305
+reported,best checkpoint,4,figure8,False,14.000000,4.562197
+reported,best checkpoint,5,hover,False,14.000000,3.796477
+reported,best checkpoint,5,line,False,14.000000,2.254240
+reported,best checkpoint,5,figure8,False,14.000000,3.901403
+reported,best checkpoint,6,hover,False,14.000000,1.859325
+reported,best checkpoint,6,line,False,14.000000,2.100870
+reported,best checkpoint,6,figure8,False,14.000000,2.991736
+reported,best checkpoint,7,hover,False,14.000000,2.219026
+reported,best checkpoint,7,line,False,14.000000,1.843440
+reported,best checkpoint,7,figure8,False,14.000000,4.786605
+reported,best checkpoint,8,hover,False,14.000000,0.553226
+reported,best checkpoint,8,line,False,14.000000,1.809947
+reported,best checkpoint,8,figure8,False,14.000000,3.775209
+reported,best checkpoint,9,hover,False,14.000000,5.207220
+reported,best checkpoint,9,line,False,14.000000,2.680222
+reported,best checkpoint,9,figure8,False,14.000000,5.405122
+reported,last model,0,hover,False,14.000000,1.978246
+reported,last model,0,line,False,14.000000,1.590585
+reported,last model,0,figure8,True,8.983333,143.217167
+reported,last model,1,hover,False,14.000000,2.302291
+reported,last model,1,line,False,14.000000,1.421516
+reported,last model,1,figure8,False,14.000000,3.581528
+reported,last model,2,hover,False,14.000000,4.793608
+reported,last model,2,line,False,14.000000,3.575813
+reported,last model,2,figure8,False,14.000000,7.562512
+reported,last model,3,hover,False,14.000000,0.713706
+reported,last model,3,line,False,14.000000,1.156124
+reported,last model,3,figure8,False,14.000000,2.834518
+reported,last model,4,hover,False,14.000000,6.203438
+reported,last model,4,line,False,14.000000,4.860570
+reported,last model,4,figure8,False,14.000000,8.364096
+reported,last model,5,hover,False,14.000000,3.031203
+reported,last model,5,line,False,14.000000,1.909957
+reported,last model,5,figure8,False,14.000000,7.142977
+reported,last model,6,hover,False,14.000000,1.741713
+reported,last model,6,line,False,14.000000,1.996112
+reported,last model,6,figure8,False,14.000000,3.007566
+reported,last model,7,hover,False,14.000000,11.921509
+reported,last model,7,line,False,14.000000,5.673515
+reported,last model,7,figure8,False,14.000000,9.310323
+reported,last model,8,hover,False,14.000000,2.795544
+reported,last model,8,line,False,14.000000,3.397625
+reported,last model,8,figure8,True,7.075000,21.652092
+reported,last model,9,hover,False,14.000000,20.223509
+reported,last model,9,line,False,14.000000,16.083489
+reported,last model,9,figure8,True,5.283333,50.377234
+"reported, --fine-error 10,40",best checkpoint,0,hover,False,14.000000,1.662962
+"reported, --fine-error 10,40",best checkpoint,0,line,False,14.000000,1.816885
+"reported, --fine-error 10,40",best checkpoint,0,figure8,False,14.000000,3.190501
+"reported, --fine-error 10,40",best checkpoint,1,hover,False,14.000000,1.679169
+"reported, --fine-error 10,40",best checkpoint,1,line,False,14.000000,1.731937
+"reported, --fine-error 10,40",best checkpoint,1,figure8,False,14.000000,2.975731
+"reported, --fine-error 10,40",best checkpoint,2,hover,False,14.000000,2.021356
+"reported, --fine-error 10,40",best checkpoint,2,line,False,14.000000,3.858595
+"reported, --fine-error 10,40",best checkpoint,2,figure8,False,14.000000,10.767607
+"reported, --fine-error 10,40",best checkpoint,3,hover,False,14.000000,1.353489
+"reported, --fine-error 10,40",best checkpoint,3,line,False,14.000000,1.470692
+"reported, --fine-error 10,40",best checkpoint,3,figure8,False,14.000000,4.304839
+"reported, --fine-error 10,40",best checkpoint,4,hover,False,14.000000,3.687983
+"reported, --fine-error 10,40",best checkpoint,4,line,False,14.000000,4.712658
+"reported, --fine-error 10,40",best checkpoint,4,figure8,False,14.000000,7.595351
+"reported, --fine-error 10,40",best checkpoint,5,hover,False,14.000000,1.431178
+"reported, --fine-error 10,40",best checkpoint,5,line,False,14.000000,1.737485
+"reported, --fine-error 10,40",best checkpoint,5,figure8,False,14.000000,3.013530
+"reported, --fine-error 10,40",best checkpoint,6,hover,False,14.000000,1.737872
+"reported, --fine-error 10,40",best checkpoint,6,line,False,14.000000,2.168856
+"reported, --fine-error 10,40",best checkpoint,6,figure8,False,14.000000,3.501928
+"reported, --fine-error 10,40",best checkpoint,7,hover,False,14.000000,2.329605
+"reported, --fine-error 10,40",best checkpoint,7,line,False,14.000000,1.572133
+"reported, --fine-error 10,40",best checkpoint,7,figure8,False,14.000000,4.549599
+"reported, --fine-error 10,40",best checkpoint,8,hover,False,14.000000,1.233237
+"reported, --fine-error 10,40",best checkpoint,8,line,False,14.000000,4.071117
+"reported, --fine-error 10,40",best checkpoint,8,figure8,False,14.000000,4.275352
+"reported, --fine-error 10,40",best checkpoint,9,hover,False,14.000000,2.019757
+"reported, --fine-error 10,40",best checkpoint,9,line,False,14.000000,1.391200
+"reported, --fine-error 10,40",best checkpoint,9,figure8,False,14.000000,2.274412

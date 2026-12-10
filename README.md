@@ -139,10 +139,12 @@ mean ± 95 % confidence interval over seeds 10 to 19:
 |---|---|---|---|---|
 | hover | 21.3 ± 7.3 | 5.5 ± 2.1 | 2.0 ± 0.9 | 1.8 |
 | line | 34.0 ± 37.5 | 5.6 ± 2.0 | 2.6 ± 1.0 | 1.5 |
-| figure8 | 43.4 ± 25.9 | 10.6 ± 2.7 | 4.4 ± 1.0 | 10.0 |
+| figure8 | 32.6 ± 9.7 | 10.6 ± 2.7 | 4.4 ± 1.0 | 10.0 |
 | failed flights | 1 of 30 | 0 of 30 | 0 of 30 | 0 |
 
 - These models never saw the shift in training.
+- Means are over completed flights. With its failed flight scored up to
+  the failure, the team reward gives 43.4 ± 25.9 cm on the figure-8.
 - `--fine-error 10` without `--precision-reward` (seeds 10 to 19):
   15.8 / 17.6 / 19.9 cm, no failed flight. The reward is the essential
   change.
@@ -194,7 +196,9 @@ results); a second stage with the shift (500k steps,
 learning rate 0.0001, resumed from the best model) gave 8.7, 9.3 and
 13.3 cm; a 256/256 network, discount 0.999, target entropy -8, a
 decaying learning rate and a hover-trim actor start (2 seeds each, no
-gain); the precision reward without its 0.15 m term.
+gain); the precision reward without its 0.15 m term. Apart from the
+second input gain, these used one-off variants of the code that are not
+kept in this repository.
 
 ### Checking the SAC results
 
@@ -234,3 +238,49 @@ lists them and the header of the script explains each key:
 ```shell
 python test_case.py sac_models/reported_s10.zip results/tests_reported_s10 sac_models/test_cases.json
 ```
+
+### Reproducing the SAC and PID results of the report
+
+Every SAC and PID result of the report comes from flights that this
+repository flies again:
+
+```shell
+python sac_tests/run_tests.py --jobs 8
+python sac_tests/tables.py --compare sac_tests/reference_flights.csv
+```
+
+`run_tests.py` flies the models of `sac_models/` on the case lists of
+`sac_tests/` with `test_case.py`; `--versions`, `--seeds` and `--lists`
+restrict the run, and finished cases are skipped. `tables.py` writes one
+row per flight to `results/sac_report/flights.csv`, prints the tables and
+lists any flight that differs from `reference_flights.csv`, the flights
+behind the report. The whole plan is 5,303 cases, about one hour with
+12 jobs on a recent laptop.
+
+| Result | Case list | Models |
+|---|---|---|
+| Standard test, same flights without the shift, tilt, motor commands | `cases_main.json` | all six versions |
+| Shift size, direction and moment | `cases_main.json` | `reported`, `precision`, `random_shift`, `informed` |
+| Package mass, faster paths | `cases_main.json` | `reported`, `precision` |
+| Team's 50 random scenarios | `cases_scenarios.json` | the same four |
+| Team hover benchmark | `cases_benchmark.json` | `reported`, `random_shift`, `informed` |
+| Informed input held at zero | `cases_diagnostic.json` | `informed` |
+| PID correction limit | `cases_pid_limit.json` | PID only |
+
+`cases_scenarios.json` holds the 50 scenarios drawn by
+`randomize_scenario` (PID author's commit 989e5c9, seeds 0 to 49) with
+their exact values. `cases_benchmark.json` holds the hover and figure-8
+cases of the team benchmark (`feature/ppo-controller`).
+
+Three results depend on the training runs and are reproduced by training
+again with the commands above; our values are in `sac_tests/`:
+
+- learning curves: `runs/<name>/evaluation/evaluations.npz`
+  (`reference_training_scores.csv`);
+- checkpoints: `evaluate.py` on each file of `runs/<name>/checkpoints/`
+  (`reference_checkpoints.csv`);
+- development seeds: the same commands with `--seed 0` to `9`
+  (`reference_development.csv`).
+
+On another machine the same seed gives a slightly different model, so
+the means over ten seeds are what should match, not each run.
