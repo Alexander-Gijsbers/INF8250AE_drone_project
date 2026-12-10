@@ -62,6 +62,56 @@ class PrecisionReward(gym.Wrapper):
         return observation, reward, terminated, truncated, info
 
 
+def payload_displacement(flight):
+    """Package displacement from its centred position: 3 numbers, drone frame, in units of 20 mm."""
+    plant = flight.plant
+    return (plant.current_pkg_pos - plant.initial_pkg_pos) / .02
+
+
+class PayloadObservation(gym.ObservationWrapper):
+    """Informed controller (--payload-obs): the observation also holds the package displacement.
+
+    29 numbers instead of 26, zero until the shift. drone_env.py is unchanged, so such a
+    model is evaluated with evaluate_informed.py.
+    """
+
+    def __init__(self, env):
+        super().__init__(env)
+        self.observation_space = gym.spaces.Box(-np.inf, np.inf, shape=(29,), dtype=np.float32)
+
+    def observation(self, observation):
+        return np.concatenate([observation, payload_displacement(self.env.unwrapped)]).astype(np.float32)
+
+
+class PayloadShift(gym.Wrapper):
+    """Flights with another payload shift (--random-shift MM), set after each reset.
+
+    Training: sideways shift of 0 to MM mm in a random direction, at a random moment
+    between 0.5 and 10.5 s (the package still ends 20 mm below the drone).
+    Checkpoint selection: four fixed flights with a shift, flown in turn.
+    """
+    VALIDATION = ((20, .25, 3.0), (110, .5, 5.0), (200, .75, 7.0), (290, 1.0, 9.0))  # degrees, share of MM, s
+
+    def __init__(self, env, largest_mm, validation=False):
+        super().__init__(env)
+        self.largest, self.validation, self.flights = largest_mm / 1000.0, validation, 0
+
+    def reset(self, **kwargs):
+        result = self.env.reset(**kwargs)
+        flight = self.env.unwrapped
+        if self.validation:
+            angle, share, moment = self.VALIDATION[self.flights % len(self.VALIDATION)]
+            angle, size = np.radians(angle), share * self.largest
+        else:
+            size = flight.np_random.uniform(0, self.largest)
+            angle = flight.np_random.uniform(0, 2 * np.pi)
+            moment = flight.np_random.uniform(.5, 10.5)
+        self.flights += 1
+        flight.plant.post_break_pkg_pos = np.array([size * np.cos(angle), size * np.sin(angle), -.020])
+        flight.shift_enabled, flight.shift_time = True, float(moment)
+        return result
+
+
 class FineError(BaseFeaturesExtractor):
     """Network input step (--fine-error): appends tanh(gain * position error).
 
@@ -75,17 +125,6 @@ class FineError(BaseFeaturesExtractor):
     def forward(self, observations):
         error = 2.0 * observations[:, :3]
         return torch.cat([observations] + [torch.tanh(g * error) for g in self.gains], dim=1)
-
-
-class PayloadSAC(SAC):
-    """SAC that fills a fresh replay buffer with the loaded policy when resumed,
-    instead of random motor commands."""
-    warmup_with_policy = False
-
-    def _sample_action(self, learning_starts, action_noise=None, n_envs=1):
-        if self.warmup_with_policy:
-            learning_starts = 0
-        return super()._sample_action(learning_starts, action_noise, n_envs)
 
 
 def get_algorithm_settings(args):
@@ -131,7 +170,6 @@ def restore_sac_replay(model, args, settings):
     else:
         print('SAC fine-tuning starts with a fresh replay buffer.', flush=True)
         model.learning_starts = model.num_timesteps + settings['learning_starts']
-        model.warmup_with_policy = True
 
 
 def create_or_load_model(args, env, output, settings):
@@ -141,7 +179,7 @@ def create_or_load_model(args, env, output, settings):
     including network architecture, come from the checkpoint when resuming.
     """
     algorithm = getattr(args, 'algorithm', 'ppo')
-    algorithm_class = PPO if algorithm == 'ppo' else PayloadSAC
+    algorithm_class = PPO if algorithm == 'ppo' else SAC
     if args.resume:
         model = algorithm_class.load(args.resume, env=env, device='cpu')
         model.set_random_seed(args.seed)
@@ -185,15 +223,28 @@ def train(args):
         args.output = f'runs/{algorithm}_{args.trajectory}'
     output = Path(args.output)
     output.mkdir(parents=True, exist_ok=True)
+    precision = getattr(args, 'precision_reward', False)
+    random_shift = getattr(args, 'random_shift', None)
+    payload_obs = getattr(args, 'payload_obs', False)
+
+    def wrap(flight, validation=False):
+        if random_shift:
+            flight = PayloadShift(flight, random_shift, validation)
+        if payload_obs:
+            flight = PayloadObservation(flight)
+        if precision and not validation:
+            flight = PrecisionReward(flight)
+        return flight
+
     env = make_vec_env(
         DronePayloadEnv, n_envs=args.envs, seed=args.seed,
         env_kwargs=dict(trajectory=args.trajectory, training=True,
                         shift=args.shift, duration=args.duration),
         monitor_dir=str(output / 'monitor'),
-        wrapper_class=PrecisionReward if getattr(args, 'precision_reward', False) else None,
+        wrapper_class=wrap if precision or random_shift or payload_obs else None,
     )
-    evaluation = Monitor(DronePayloadEnv(
-        trajectory=args.trajectory, shift=args.shift, duration=args.duration))
+    evaluation = Monitor(wrap(DronePayloadEnv(
+        trajectory=args.trajectory, shift=args.shift, duration=args.duration), validation=True))
     model = None
     try:
         evaluation.reset(seed=10000)
@@ -221,7 +272,8 @@ def train(args):
             EvalCallback(
                 evaluation, best_model_save_path=str(output / 'best'),
                 log_path=str(output / 'evaluation'),
-                eval_freq=max(1, 50000 // args.envs), n_eval_episodes=1,
+                eval_freq=max(1, 50000 // args.envs),
+                n_eval_episodes=len(PayloadShift.VALIDATION) if random_shift else 1,
                 deterministic=True,
             ),
         ]
@@ -249,6 +301,10 @@ def main():
                         help='Add the precision terms to the training reward')
     parser.add_argument('--fine-error', default=None,
                         help='Gain for magnified position-error inputs, e.g. 10 (new models only)')
+    parser.add_argument('--random-shift', type=float, default=None, metavar='MM',
+                        help='Train with a random payload shift of up to MM mm in every flight')
+    parser.add_argument('--payload-obs', action='store_true',
+                        help='Informed controller: add the package displacement to the observation')
     parser.add_argument('--resume', help='Checkpoint from the selected algorithm')
     parser.add_argument('--replay-buffer', help='Optional SAC replay buffer for --resume')
     parser.add_argument('--seed', type=int, default=0)
@@ -260,6 +316,8 @@ def main():
     args = parser.parse_args()
     if args.steps <= 0 or args.envs <= 0:
         parser.error('steps and envs must be positive')
+    if args.random_shift is not None and not 0 < args.random_shift < math.inf:
+        parser.error('--random-shift must be a positive size in mm')
     if args.replay_buffer and (args.algorithm != 'sac' or not args.resume):
         parser.error('--replay-buffer requires --algorithm sac and --resume')
     try:
