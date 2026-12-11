@@ -1,0 +1,14 @@
+\begin{table}[!htb]
+  \caption{Development, run length: kept policies on seeds 0--4 after 5M and 10M steps. The 10M recipe is reported (decision rule: fewest failures, then lowest figure-eight RMSE).}
+  \label{tab:pqn-length}
+  \centering
+  \small
+  \begin{tabular}{lcccc}
+    \toprule
+    Run length & Hovering & Straight line & Figure-eight & Failed \\
+    \midrule
+    5M steps & 19.1 $\pm$ 29.6 (2) & 22.1 $\pm$ 123.1 (2) & 51.8 $\pm$ 33.3 (2) & 9/15 \\
+    10M steps & 13.9 $\pm$ 38.2 (2) & 12.3 $\pm$ 6.2 (2) & 32.8 $\pm$ 38.0 (2) & 9/15 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

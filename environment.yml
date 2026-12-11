@@ -1,0 +1,31 @@
+name: rl-drone-control
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - pip
+  - setuptools
+  - pybullet
+  - gymnasium
+  - numpy
+  - scipy
+  - pandas
+  - pyyaml
+  - transforms3d
+  - matplotlib
+  - notebook
+  - pillow
+  - cycler
+  - seaborn
+  - imageio
+  - tqdm
+  - imageio-ffmpeg
+  - opencv
+  - "libblas=*=*openblas"
+  - "libcblas=*=*openblas"
+  - "liblapack=*=*openblas"
+  - "liblapacke=*=*openblas"
+  - pip:
+      - stable-baselines3
+      - torch
+      - tensorboard

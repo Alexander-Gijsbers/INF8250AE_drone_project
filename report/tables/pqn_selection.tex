@@ -1,0 +1,16 @@
+\begin{table}[!htb]
+  \caption{Checkpoint kept by the rule (best centered validation flight, no shift) and best checkpoint on the shifted validation flight (7.5\,mm, 8\,g), as training steps; the same in 4 of 15 long runs, runs that learned shown. Where the two differ, both on the random scenarios: completed flights out of 150; mean RMSE in cm over completed flights on hovering/straight line/figure-eight.}
+  \label{tab:pqn-selection}
+  \centering
+  \small
+  \begin{tabular}{rrrll}
+    \toprule
+    Seed & Kept (no shift) & Best shifted & Scenarios, kept & Scenarios, best shifted \\
+    \midrule
+    0 & 9,232,384 & 6,221,824 & 150; 16.9/16.0/29.3 & 150; 12.6/12.7/34.0 \\
+    4 & 6,422,528 & 6,422,528 &  &  \\
+    14 & 5,920,768 & 5,368,832 & 150; 26.5/28.8/36.2 & 150; 58.1/51.4/58.7 \\
+    19 & 8,630,272 & 8,680,448 & 150; 15.3/15.8/33.2 & 150; 15.0/15.7/31.8 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

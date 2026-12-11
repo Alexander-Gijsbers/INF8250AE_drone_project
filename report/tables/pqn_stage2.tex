@@ -1,0 +1,17 @@
+\begin{table}[!htb]
+  \caption{Development, stage 2: each seed's kept stage-1 policy ($\lambda = 0.65$) continued for 2.0M steps with the reward bonus of Eq.~(1) or a single Gaussian bonus (width 10\,cm, weight 0.5), seeds 0--4. ``Kept'' includes the starting policy.}
+  \label{tab:pqn-stage2}
+  \centering
+  \small
+  \begin{tabular}{lcccc}
+    \toprule
+    Policy & Hovering & Straight line & Figure-eight & Failed \\
+    \midrule
+    Stage 1 only & 19.1 $\pm$ 29.6 (2) & 22.1 $\pm$ 123.1 (2) & 51.8 $\pm$ 33.3 (2) & 9/15 \\
+    Eq. (1) bonus, kept & 19.1 $\pm$ 29.6 (2) & 22.1 $\pm$ 123.1 (2) & 51.8 $\pm$ 33.3 (2) & 9/15 \\
+    Eq. (1) bonus, final & 38.5 (1) & 44.6 (1) & 54.3 (1) & 12/15 \\
+    Gaussian bonus, kept & 19.1 $\pm$ 29.6 (2) & 22.1 $\pm$ 123.1 (2) & 51.8 $\pm$ 33.3 (2) & 9/15 \\
+    Gaussian bonus, final & 23.0 $\pm$ 107.9 (2) & 35.9 $\pm$ 256.0 (2) & 55.7 (1) & 10/15 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

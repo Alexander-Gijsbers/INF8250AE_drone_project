@@ -1,0 +1,14 @@
+\begin{table}[!htb]
+  \caption{Training with shifts, random scenarios: the 4 long runs that learned, before and after 4M more steps with a random payload shift in every episode (0--40\,mm sideways, random direction, 0.5--10.5\,s), on the 50 random scenarios of Table~\ref{tab:pqn}. Pooled mean RMSE in cm from the shift over completed flights, range of scenario means in parentheses. Failed: crashed flights out of all flights.}
+  \label{tab:pqn-shift-training}
+  \centering
+  \small
+  \begin{tabular}{lcccc}
+    \toprule
+    Policy & Hovering & Straight line & Figure-eight & Failed \\
+    \midrule
+    Trained without shifts & 19.1 (16.3--22.1) & 19.1 (16.8--21.5) & 34.9 (28.5--40.4) & 0/600 \\
+    +4M steps with random shifts & 17.9 (15.0--21.2) & 16.8 (13.4--20.5) & 34.8 (27.2--40.8) & 0/600 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

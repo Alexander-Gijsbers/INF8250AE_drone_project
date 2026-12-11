@@ -1,0 +1,219 @@
+{
+  "algorithm": "pqn",
+  "trajectory": "figure8",
+  "steps": 300000,
+  "envs": 16,
+  "duration": 20.0,
+  "shift": false,
+  "near_target_probability": 0.0,
+  "vec_env": "dummy",
+  "selection": "original_reward",
+  "resume": null,
+  "replay_buffer": null,
+  "seed": 0,
+  "learning_rate": null,
+  "ppo_epochs": null,
+  "ppo_gamma": null,
+  "ppo_gae_lambda": null,
+  "pqn_lambda": null,
+  "pqn_noise_start": null,
+  "pqn_noise_end": null,
+  "pqn_noise_decay_fraction": null,
+  "pqn_actor_penalty_coefficient": null,
+  "pqn_actor_change_threshold": null,
+  "pqn_steps_per_env": null,
+  "pqn_batch_size": 128,
+  "pqn_epochs": 16,
+  "pqn_gamma": 0.98,
+  "pqn_common_noise_scale": 4.0,
+  "pqn_noise_hold_steps": 30,
+  "pqn_actor_delay_steps": null,
+  "reward_version": "R1",
+  "observe_payload": false,
+  "expand_payload_inputs": false,
+  "fine_error": 10.0,
+  "expand_fine_error_inputs": false,
+  "validation_suite": "centered",
+  "output": "runs/gate6_scratch_g098_s0",
+  "algorithm_settings": {
+    "learning_rate": 0.0003,
+    "n_steps": 64,
+    "batch_size": 128,
+    "n_epochs": 16,
+    "gamma": 0.98,
+    "q_lambda": 0.95,
+    "noise_start": 0.05,
+    "noise_end": 0.01,
+    "noise_decay_fraction": 0.5,
+    "actor_penalty_coefficient": 1.0,
+    "actor_change_threshold": 0.05,
+    "max_grad_norm": 0.5,
+    "common_noise_scale": 4.0,
+    "noise_hold_steps": 30,
+    "actor_delay_steps": 0,
+    "policy_kwargs": {
+      "net_arch": [
+        64,
+        64
+      ],
+      "zero_init_actor": true,
+      "features_extractor_class": "<class 'policy_features.FineError'>",
+      "features_extractor_kwargs": {
+        "gain": 10.0
+      }
+    }
+  },
+  "effective_model_settings": {
+    "learning_rate": 0.0003,
+    "n_steps": 64,
+    "batch_size": 128,
+    "n_epochs": 16,
+    "gamma": 0.98,
+    "q_lambda": 0.95,
+    "noise_start": 0.05,
+    "noise_end": 0.01,
+    "noise_decay_fraction": 0.5,
+    "actor_penalty_coefficient": 1.0,
+    "actor_change_threshold": 0.05,
+    "max_grad_norm": 0.5,
+    "common_noise_scale": 4.0,
+    "noise_hold_steps": 30,
+    "actor_delay_steps": 0,
+    "policy_kwargs": {
+      "net_arch": [
+        64,
+        64
+      ],
+      "zero_init_actor": true,
+      "features_extractor_class": "<class 'policy_features.FineError'>",
+      "features_extractor_kwargs": {
+        "gain": 10.0
+      }
+    }
+  },
+  "pqn_implementation": {
+    "version": "continuous_pqn_pytorch_pilot_v1",
+    "critics": 1,
+    "normalization": "LayerNorm",
+    "optimizer": "RAdam",
+    "target_networks": false,
+    "replay_buffer": false,
+    "bootstrap": "sampled_behavior_Q_lambda",
+    "time_limits": "bootstrap_terminal_observation_and_cut_trace",
+    "exploration_schedule": "saved_absolute_interaction_horizon",
+    "source": "https://mttga.github.io/posts/pqn_continuous/",
+    "performance_status": "pilot; drone learning performance unestablished"
+  },
+  "effective_learning_starts": null,
+  "protocol_version": "hover_recovery_v1",
+  "reward_configuration": {
+    "version": "R1",
+    "position_exponent": 2.0,
+    "velocity_weight": 0.25,
+    "velocity_exponent": 0.5,
+    "attitude_weight": 0.1,
+    "attitude_exponent": 2.0,
+    "action_penalty_weight": 0.01,
+    "failure_penalty": 1.0,
+    "precision_bonus_weight": 0.0,
+    "precision_sigma_m": null
+  },
+  "observation_configuration": {
+    "observe_payload": false,
+    "observation_size": 26,
+    "observation_version": "state26_v1",
+    "payload_displacement_scale_m": null,
+    "payload_displacement_frame": null
+  },
+  "payload_input_transfer": null,
+  "policy_feature_configuration": {
+    "version": "fine_error_tanh_v1",
+    "fine_error_gain": 10.0,
+    "observation_size": 26,
+    "feature_size": 29
+  },
+  "fine_error_input_transfer": null,
+  "training_resets": {
+    "version": "original_ground_starts_v1",
+    "normal_episode_probability": 1.0,
+    "near_target_episode_probability": 0.0,
+    "normal_episode_shift_probability": 0.0,
+    "near_target_payload_already_offset": null,
+    "near_target_position_offset_per_axis_m": null,
+    "near_target_linear_velocity_per_axis_m_s": null,
+    "near_target_rpy_per_axis_deg": null,
+    "near_target_angular_velocity_per_axis_rad_s": null,
+    "near_target_previous_action": null,
+    "official_evaluation_reset_unchanged": true
+  },
+  "trajectory_validation": {
+    "version": "figure8_centered_tracking_v1",
+    "seed": 10000,
+    "primary_case_id": "figure8_centered",
+    "hover_validation_suite": "centered",
+    "moving_interval_s": [
+      2.0,
+      10.0
+    ],
+    "moving_interval_end_exclusive": true,
+    "missing_tracking_sample_error_m": 5.0,
+    "selection_rule": "original_reward",
+    "checkpoint_selection": [
+      "maximize the original-reward (R1) return of the centered figure-eight validation flight, failure penalty included (report SAC rule)"
+    ],
+    "hover_accuracy_is_monitored_not_a_selection_constraint": true,
+    "cases": [
+      {
+        "case_id": "figure8_centered",
+        "role": "primary",
+        "trajectory": "figure8",
+        "payload_mass": 0.008,
+        "shift": false,
+        "shift_time": 3.5,
+        "payload_displacement": [
+          0.0,
+          -0.0075,
+          -0.006
+        ]
+      },
+      {
+        "case_id": "figure8_shifted",
+        "role": "shift_check",
+        "trajectory": "figure8",
+        "payload_mass": 0.008,
+        "shift": true,
+        "shift_time": 3.5,
+        "payload_displacement": [
+          0.0,
+          -0.0075,
+          -0.006
+        ]
+      },
+      {
+        "case_id": "hover_centered",
+        "payload_mass": 0.0065,
+        "shift": false,
+        "shift_time": 5.0,
+        "payload_displacement": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "role": "hover_retention",
+        "trajectory": "hover"
+      }
+    ]
+  },
+  "checkpoint_selection": [
+    "maximize the original-reward (R1) return of the centered figure-eight validation flight, failure penalty included (report SAC rule)"
+  ],
+  "training_distribution": {
+    "payload_mass_kg": [
+      0.004,
+      0.008
+    ],
+    "shift_probability": 0.0,
+    "training_scenarios_version": "legacy_nonhover_v1",
+    "near_target_episode_probability": 0.0
+  }
+}

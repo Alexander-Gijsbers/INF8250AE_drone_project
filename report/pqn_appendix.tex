@@ -1,0 +1,60 @@
+% Appendix B: tables and graphs only. Needs \usepackage{booktabs,graphicx}. Tables and figures under
+% tables/ and figures/ are written by pqn_development.ipynb; the settings and pilot-run tables are fixed.
+% The shift-training tables and figure appear once the notebook's last block has written them.
+\providecommand{\pqninput}[1]{\IfFileExists{#1.tex}{\input{#1}}{\par\noindent\fbox{\texttt{\detokenize{#1}.tex} is written by the notebook}\par}}
+\section{PQN settings and supporting results}
+% Pack the floats of this appendix tightly (it holds only tables and figures).
+\setcounter{topnumber}{5}\setcounter{bottomnumber}{5}\setcounter{totalnumber}{8}
+\renewcommand{\topfraction}{0.95}\renewcommand{\bottomfraction}{0.95}\renewcommand{\textfraction}{0.02}\renewcommand{\floatpagefraction}{0.9}
+\label{app:pqn}
+
+\begin{table}[!htb]
+  \caption{PQN training settings. Development runs used 5M steps with the noise decaying over the first
+  half; 10M runs decay it over the first quarter, so the schedule is the same 2.5M steps.}
+  \label{tab:pqn-settings}
+  \centering
+  \small
+  \begin{tabular}{lp{3.35in}}
+    \toprule
+    Setting & Value \\
+    \midrule
+    Environments, rollout length & 256 environments, 64 steps each (16{,}384 transitions) \\
+    Updates per rollout & 16 epochs, minibatches of 1{,}024 \\
+    Discount $\gamma$, $\lambda$ & 0.995, 0.65 \\
+    Learning rate, gradient clipping & $3 \times 10^{-4}$, 0.5 \\
+    Networks & actor and critic $64 \times 64$, layer normalization, ReLU \\
+    Actor start & zero output layer (hover thrust) \\
+    Exploration, per motor & Gaussian, standard deviation $0.05 \to 0.01$ over the first 2.5M steps \\
+    Exploration, shared & one Gaussian value on all motors, 4 times that deviation, redrawn every 30 steps \\
+    Actor change penalty & coefficient 1, threshold 0.05 \\
+    Observation, reward & 26 values plus rescaled error ($\tanh(10e)$ per axis); original reward \\
+    Training length & 10M steps (5M during development) \\
+    Validation and selection & every 50{,}000 steps, centered figure-eight at 8\,g; highest original-reward return \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\pqninput{tables/pqn_dev}
+
+\pqninput{tables/pqn_stage2}
+
+\pqninput{tables/pqn_length}
+
+\pqninput{tables/pqn_standard_fixed}
+
+\pqninput{tables/pqn_seeds}
+
+\pqninput{tables/pqn_selection}
+
+\pqninput{tables/pqn_shifts}
+
+
+\IfFileExists{tables/pqn_shift_training.tex}{%
+  \input{tables/pqn_shift_training}
+  \begin{figure}[!htb]
+    \centering
+    \includegraphics[width=\linewidth]{figures/pqn_shift_training.pdf}
+    \caption{Training with shifts: RMSE from the shift for the cases of Figure~\ref{fig:pqn}, for the runs
+    that learned before and after training with random shifts, and for the raised-limit PID (log scale).}
+    \label{fig:pqn-shift-training}
+  \end{figure}}{}

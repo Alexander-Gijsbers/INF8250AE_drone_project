@@ -1,0 +1,9 @@
+steps      episode length (s)   episode return   q_mean   noise_std
+
+validation: steps, R1 return (centered 8 g figure-eight), moving-path RMSE (m), suite survival
+0 26.06 0.124 1.0
+50000 26.06 0.124 1.0
+100000 26.02 0.127 1.0
+150000 26.05 0.126 1.0
+200000 26.05 0.126 1.0
+200704 26.06 0.123 1.0

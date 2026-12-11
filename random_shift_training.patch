@@ -1,0 +1,131 @@
+--- a/drone_env.py	2026-12-11 12:15:23.286898613 -0500
++++ b/drone_env.py	2026-12-11 12:15:23.289455347 -0500
+@@ -43,7 +43,7 @@
+                  payload_mass=0.0065, duration=EVALUATION_DURATION_S, render_mode=None,
+                  shift_time=None, payload_displacement=None,
+                  training_scenarios="legacy", reward_version="R1",
+-                 observe_payload=False, near_target_probability=0.0):
++                 observe_payload=False, near_target_probability=0.0, random_shift_mm=0.0):
+         super().__init__()
+         if trajectory not in ("hover", "line", "figure8"):
+             raise ValueError("trajectory must be hover, line, or figure8")
+@@ -73,6 +73,13 @@
+                 or training_scenarios != TRAINING_SCENARIOS_VERSION):
+             raise ValueError("Near-target resets require mixed-hover training with shift=True")
+         self.near_target_probability = float(near_target_probability)
++        # Training only: every episode gets a sideways payload shift of 0 to random_shift_mm in a
++        # random direction (6 mm down) at a random time in 0.5-10.5 s, as in the SAC shift training.
++        if not np.isfinite(random_shift_mm) or random_shift_mm < 0:
++            raise ValueError("random_shift_mm must be finite and nonnegative")
++        if random_shift_mm and (not training or trajectory == "hover"):
++            raise ValueError("random_shift_mm applies to line or figure-eight training only")
++        self.random_shift_mm = float(random_shift_mm)
+         self._near_target_rng = None
+         self.training_reset_counts = dict(normal=0, near_target=0)
+         self.shift = shift
+@@ -150,7 +157,14 @@
+             self.post_break_pkg_pos = self.initial_pkg_pos + self.payload_displacement
+         elif self.training:
+             mass = self.np_random.uniform(0.004, 0.008)
+-            if self.shift:
++            if self.random_shift_mm:
++                size = self.np_random.uniform(0.0, self.random_shift_mm) / 1000.0
++                angle = self.np_random.uniform(0.0, 2.0 * np.pi)
++                self.shift_enabled = True
++                self.shift_time = float(self.np_random.uniform(0.5, 10.5))
++                self.payload_displacement = np.array([size * np.cos(angle), size * np.sin(angle), -0.006])
++                self.post_break_pkg_pos = self.initial_pkg_pos + self.payload_displacement
++            elif self.shift:
+                 self.shift_enabled = bool(self.np_random.random() < .75)
+                 self.shift_time += self.np_random.uniform(-.3, .3)
+         if self.near_target_reset:
+--- a/train.py	2026-12-11 12:15:23.288185091 -0500
++++ b/train.py	2026-12-11 12:15:23.289511919 -0500
+@@ -36,7 +36,9 @@
+ # Figure-eight checkpoint rules. 'physical' is the shared default; 'original_reward'
+ # reproduces the report's SAC rule: the highest original-reward (R1) return on the
+ # centered figure-eight validation flight, whatever reward is used for training.
+-FIGURE8_SELECTION_RULES = ('physical', 'original_reward')
++FIGURE8_SELECTION_RULES = ('physical', 'original_reward', 'shifted_reward')
++# Shifted validation flights for 'shifted_reward' (size mm, direction deg, shift time s), as in the SAC tests.
++SHIFT_SELECTION_CASES = ((10, 20, 3), (20, 110, 5), (30, 200, 7), (40, 290, 9))
+ 
+ 
+ # PPO defaults; named experiments can explicitly override training settings.
+@@ -596,6 +598,9 @@
+     if selection == 'original_reward':
+         rule = ['maximize the original-reward (R1) return of the centered figure-eight '
+                 'validation flight, failure penalty included (report SAC rule)']
++    elif selection == 'shifted_reward':
++        rule = ['maximize the mean original-reward (R1) return of the shifted figure-eight '
++                'validation flights (sizes, directions and times of SHIFT_SELECTION_CASES)']
+     else:
+         rule = ['maximize survival across all validation cases',
+                 'then minimize centered figure-eight moving-path RMSE']
+@@ -605,6 +610,13 @@
+              dict(case_id='figure8_shifted', role='shift_check', trajectory='figure8',
+                   payload_mass=0.008, shift=True, shift_time=HOVER_SHIFT_TIME_S,
+                   payload_displacement=[0.0, -0.0075, -0.006])]
++    if selection == 'shifted_reward':
++        for size, angle, time_s in SHIFT_SELECTION_CASES:   # 6.5 g, SAC's validation mass
++            direction = math.radians(angle)
++            cases.append(dict(case_id=f'figure8_shift_{size}mm_{angle}deg', role='shift_selection',
++                              trajectory='figure8', payload_mass=0.0065, shift=True, shift_time=float(time_s),
++                              payload_displacement=[size / 1000 * math.cos(direction),
++                                                    size / 1000 * math.sin(direction), -0.006]))
+     for case in hover_validation_cases(hover_suite):
+         cases.append(dict(case, case_id='hover_' + case['case_id'],
+                           role='hover_retention', trajectory='hover'))
+@@ -860,6 +872,9 @@
+         survival = float(np.mean([row['survived'] for row in rows]))
+         if self.selection == 'original_reward':
+             key = (primary['original_reward_return'],)
++        elif self.selection == 'shifted_reward':
++            key = (float(np.mean([row['original_reward_return'] for row in rows
++                                  if row['role'] == 'shift_selection'])),)
+         else:
+             key = (survival, -primary['tracking_rmse_m'])
+         report = dict(global_steps=int(self.model.num_timesteps),
+@@ -903,9 +918,10 @@
+             with (destination / 'validation.json').open('w', encoding='utf-8') as file:
+                 json.dump(dict(report, validation_configuration=self.configuration, cases=complete_rows),
+                           file, indent=2, allow_nan=False)
+-            print('Saved best model using ' + ('the centered figure-eight original-reward return.'
+-                  if self.selection == 'original_reward'
+-                  else 'figure-eight survival and moving-path RMSE.'), flush=True)
++            print('Saved best model using ' + {
++                'original_reward': 'the centered figure-eight original-reward return.',
++                'shifted_reward': 'the mean original-reward return of the shifted figure-eights.',
++            }.get(self.selection, 'figure-eight survival and moving-path RMSE.'), flush=True)
+         print('FIGURE8 VALIDATION ' + json.dumps(report), flush=True)
+ 
+ 
+@@ -943,6 +959,7 @@
+                         reward_version=reward_version,
+                         observe_payload=observe_payload,
+                         near_target_probability=reset_configuration['near_target_episode_probability'],
++                        random_shift_mm=getattr(args, 'random_shift_mm', 0.0),
+                         training_scenarios=(TRAINING_SCENARIOS_VERSION
+                             if args.trajectory == 'hover' else 'legacy')),
+         monitor_dir=str(output / 'monitor'),
+@@ -992,6 +1009,10 @@
+                   'centered 8 g figure-eight (report SAC rule); shifted trajectory and '
+                   'hover retention are also recorded. Incoming and final policies are '
+                   'evaluated.', flush=True)
++        elif figure8_validation is not None and selection == 'shifted_reward':
++            print('Figure-eight validation: highest mean original-reward (R1) return on the '
++                  f'{len(SHIFT_SELECTION_CASES)} shifted 6.5 g figure-eights (size, direction, time: '
++                  f'{SHIFT_SELECTION_CASES}); centered and hover flights are also recorded.', flush=True)
+         elif figure8_validation is not None:
+             print('Figure-eight validation: survival across all cases, then centered '
+                   'moving-path RMSE at 8 g; shifted trajectory and hover retention '
+@@ -1144,6 +1165,9 @@
+     parser.add_argument('--keep-validated-models', action='store_true',
+                         help='Save every validated policy under validated_models/ '
+                              '(about 0.1 MB each) for select_checkpoint.py')
++    parser.add_argument('--random-shift-mm', type=float, default=0.0,
++                        help='Line or figure-eight training: every episode shifts the payload sideways by '
++                             '0 to this many mm in a random direction (6 mm down) at a random time in 0.5-10.5 s')
+     parser.add_argument('--selection', choices=FIGURE8_SELECTION_RULES, default='physical',
+                         help='Figure-eight checkpoint rule; original_reward is the report SAC rule')
+     parser.add_argument('--resume', help='Checkpoint from the selected algorithm')

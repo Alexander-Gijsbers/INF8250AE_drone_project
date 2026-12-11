@@ -1,0 +1,114 @@
+% PQN section: four blocks, one per report section (markers below). Needs \usepackage{booktabs,graphicx}.
+% Put this file, pqn_appendix.tex and the other pqn_*.tex files in the report folder written by
+% pqn_development.ipynb (project/report/), which holds tables/, figures/ and numbers/.
+% Numbers from the tests are macros (\pqnRandomHover, ...) written by the notebook to numbers/*.tex.
+% Before the notebook has run, ?? and boxes stand in for them. The shift-training paragraphs appear
+% by themselves once the notebook's last block has written numbers/pqn_shift_training.tex.
+% Lines marked CHECK depend on a result: the notebook prints the check.
+
+\providecommand{\pqninput}[1]{\IfFileExists{#1.tex}{\input{#1}}{\par\noindent\fbox{\texttt{\detokenize{#1}.tex} is written by the notebook}\par}}
+\IfFileExists{numbers/pqn_main.tex}{\input{numbers/pqn_main}}{\input{pqn_numbers_placeholder}}
+
+% ===================== Section 3 (Results): after the SAC subsection =====================
+\subsection{PQN}
+\label{sec:pqn-results}
+
+PQN~\cite{gallici2025pqn} learns a Q-function without a replay buffer or a target network: many
+parallel environments supply decorrelated data, layer normalization keeps the temporal-difference
+updates stable, and Q($\lambda$) targets are computed on short rollouts. We use the continuous-action
+variant of the same authors~\cite{gallici2025pqncontinuous}, with a deterministic actor that maximizes a
+single critic and explores with additive Gaussian noise, built on Stable-Baselines3~\cite{raffin2021sb3}.
+PQN is trained on the figure-eight with a centered payload of 4 to 8\,g, the original reward and the
+rescaled error input of Section~3.1, with 256 environments, $\lambda = 0.65$ and a learning rate of
+$3 \times 10^{-4}$ (Table~\ref{tab:pqn-settings}). Every 50{,}000 steps the policy flies the centered
+figure-eight at 8\,g, and the checkpoint with the highest original-reward return is kept. Settings and run
+length were chosen on development seeds 0--4 with the standard test
+(Tables~\ref{tab:pqn-dev}--\ref{tab:pqn-length}); the confirmation runs use seeds 10--19.
+
+On the 50 random scenarios of the SAC tests, which vary the payload mass and the size, direction and time
+of the shift (Section~3.1, Table~\ref{tab:pqn}), the 10 confirmation runs completed \pqnRandomDone\ of
+\pqnRandomTotal\ flights, all by seeds \pqnRandomSeedsFlew; the other runs completed none. These runs also
+flew the standard test (Table~\ref{tab:pqn-fixed}), and the validation return separated the runs during % CHECK: last line of the notebook's numbers cell is True.
+training: 21.8 to 23.6 for the four 10M runs that flew the standard test, at most 5.8 for the others
+(Table~\ref{tab:pqn-seeds}). With 5M steps, the confirmation runs completed \pqnRandomShortDone\ of
+\pqnRandomTotal\ flights. The runs that flew tracked far less precisely than the team PID:
+\pqnRandomHover, \pqnRandomLine\ and \pqnRandomFigure\,cm against \pidRandomHover, \pidRandomLine\ and
+\pidRandomFigure\,cm on hovering, the straight line and the figure-eight, about \pqnRatioHover,
+\pqnRatioLine\ and \pqnRatioFigure\ times its error. SAC trained with the same input and reward completed
+all 30 standard-test flights (Table~1, input only), so the failures come from the learner rather than
+from the task setup.
+
+\pqninput{tables/pqn_random}
+
+\textbf{Payload shifts.} The four 10M runs that learned (seeds 0, 4, 14 and 19), trained without shifts,
+also flew the three paths with sideways shifts of 7.5 to 60\,mm (6\,mm down), each size in 8 random
+directions at random times (Figure~\ref{fig:pqn}, Table~\ref{tab:pqn-shifts}). PQN completed
+\pqnSweepDone\ of these \pqnSweepTotal\ flights, the team PID \pidSweepDone\ of \pidSweepTotal, and the PID
+with its correction limit raised from 6000 to 48000 \raisedSweepDone. PQN's mean error grew from
+\pqnNoneHover, \pqnNoneLine\ and \pqnNoneFigure\,cm without a shift to \pqnMaxHover, \pqnMaxLine\ and
+\pqnMaxFigure\,cm at 60\,mm, against \raisedMaxHover, \raisedMaxLine\ and \raisedMaxFigure\,cm for the
+raised-limit PID. The checkpoint kept without a shift was also the best on a shifted validation flight in
+\pqnSameCheckpoint\ of the \pqnLongRuns\ long runs (Table~\ref{tab:pqn-selection}).
+
+\IfFileExists{numbers/pqn_shift_training.tex}{\input{numbers/pqn_shift_training}\input{pqn_shift_training_results}}{}
+
+\begin{figure}[!htb]
+  \centering
+  \IfFileExists{figures/pqn_results.pdf}{\includegraphics[width=\linewidth]{figures/pqn_results.pdf}}{\fbox{\texttt{figures/pqn\_results.pdf} is written by the notebook}}
+  \caption{Left: RMSE from the shift for sideways payload shifts of 0 to 60\,mm (6\,mm down), 8 random
+  directions and times per size, 6.5\,g (log scale; ``none'': same time windows without a shift). Right:
+  seed 19's validation return over 30M steps (its 10M run, then continued).}
+  \label{fig:pqn}
+\end{figure}
+
+% ===================== Section 4 (Negative results): after the SAC subsection =====================
+\subsection{PQN}
+\label{sec:pqn-negative}
+
+\textbf{Getting off the ground.} With independent noise on each motor, the first runs never took off: the
+noise rarely raised the total thrust long enough to climb, the drone sank below 3\,cm, and episodes ended
+at 0.5\,s. A shared noise term on all four motors, redrawn every 30 steps, let the drone climb, and 16
+epochs per rollout let the episodes grow (pilot runs, seed 0).
+
+\textbf{Starting from the PID.} An imitation copy of the team PID (standard test: 5.0, 6.7 and 10.6\,cm)
+crashed within 100{,}000 steps of PQN updates; anchoring the actor to the copy kept it intact without
+improving it (pilot runs, one seed).
+
+\textbf{Settings.} $\lambda$ mattered more than the learning rate. With $\lambda = 0.95$, the completed
+figure-eights averaged 150\,cm, worse than hovering in place (76\,cm). $\lambda = 0.3$ and a learning rate
+of $10^{-4}$ produced no flying policy (Table~\ref{tab:pqn-dev}).
+
+\textbf{Instability.} Training did not converge. To check whether more training closes the gap, we
+continued the most promising run, seed 19, to 30M steps (Figure~\ref{fig:pqn}, right). Its validation
+return swung between \pqnExtendedReturnMin\ and \pqnExtendedReturnMax. Its kept checkpoint (16.3M steps)
+flew the standard test at 10.2, 7.6 and 29.9\,cm, and its final policy at 25.0, 43.7 and 65.4\,cm.
+Keeping the best validated checkpoint does much of the work.
+
+\textbf{Reward and budget.} Continuing the development runs for \pqnStageTwoSteps\ steps with the reward
+bonus of Eq.~(1), or with a single Gaussian bonus of width 10\,cm, never beat the starting policy of the
+two flying seeds, and the final policies degraded (Table~\ref{tab:pqn-stage2}). Doubling training to 10M
+steps rescued one confirmation run (seed 19), but the best standard-test figure-eights stayed near 30\,cm
+(seed 0 at 10M steps, seed 19 at 30M steps).
+
+% ===================== Section 5 (Conclusions): after the SAC subsection =====================
+\subsection{PQN}
+
+PQN trains quickly (\pqnTrainMinutes\ minutes per 10M-step run on a 24-core desktop CPU) and needs
+neither a replay buffer nor a target network. On this task, however, only 4
+of 15 runs learned to fly at 10M steps, the policies that learned kept losing and regaining their skill,
+and on the random scenarios they had \pqnRatioHover, \pqnRatioLine\ and \pqnRatioFigure\ times the team
+PID's error on the three paths. Trained without shifts, they completed \pqnSweepDone\ of \pqnSweepTotal\
+flights with shifts of up to 60\,mm in random directions, with \pqnGrowthMin\ to \pqnGrowthMax\ times
+their unshifted error at 60\,mm.
+\IfFileExists{numbers/pqn_shift_training.tex}{\input{pqn_shift_training_conclusion}}{}
+Two causes seem plausible but were not tested: the lack of a target network while the scale of the values
+shifts, and exploration through additive noise on four motors. Also untested: $\lambda = 0.65$ with a lower
+learning rate, and training many seeds and keeping those whose validation return passes a threshold,
+which PQN's speed allows.
+
+% ===================== Section 6 (Individual contributions) =====================
+\subsection{PQN}
+
+% TODO: replace with the actual contributions.
+[Name] implemented the continuous-action PQN agent and its training pipeline, ran the development and
+confirmation experiments, and wrote the PQN sections.

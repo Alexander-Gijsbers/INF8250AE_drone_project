@@ -1,0 +1,15 @@
+\begin{table}[!htb]
+  \caption{PQN on the fixed standard test used by the other sections (confirmation seeds 10--19): 14\,s flights with a 6.5\,g payload that shifts 7.5\,mm sideways (always to the right) and 6\,mm down at 0.8\,s when hovering and at 3.5\,s on the straight line and figure-eight. RMSE in cm from the shift onward, mean $\pm$ 95\% Student $t$ interval across seeds over completed flights (a single value: one flight completed). Failed: crashed flights out of all flights.}
+  \label{tab:pqn-fixed}
+  \centering
+  \small
+  \begin{tabular}{lcccc}
+    \toprule
+    Controller & Hovering & Straight line & Figure-eight & Failed \\
+    \midrule
+    PQN, 10M steps (reported) & 25.9 $\pm$ 86.7 & 27.6 $\pm$ 115.6 & 39.0 $\pm$ 80.0 & 24/30 \\
+    PQN, 5M steps & 18.3 & 32.5 & 66.3 & 27/30 \\
+    Team PID & 1.8 & 1.5 & 10.0 & 0/3 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

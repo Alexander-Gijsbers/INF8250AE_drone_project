@@ -1,0 +1,12 @@
+% Results paragraph for the shift training (Section 3). pqn_section.tex includes it once the notebook's
+% last block has written numbers/pqn_shift_training.tex, which defines the macros used here.
+\textbf{Training with shifts.} The \pqnShiftRuns\ runs that learned were then trained for \pqnShiftSteps\
+more steps with the random shifts of the shift-trained SAC policies (Section~3.1): in every episode, 0 to
+40\,mm sideways in a random direction, 6\,mm down, at 0.5 to 10.5\,s. Unlike SAC, they started from their
+kept checkpoints; the new checkpoint was kept on SAC's four shifted validation flights. On the random scenarios, they completed \pqnBeforeRandomDone\
+of \pqnShiftRandomTotal\ flights before and \pqnAfterRandomDone\ after, with pooled RMSE of
+\pqnBeforeRandomHover, \pqnBeforeRandomLine\ and \pqnBeforeRandomFigure\,cm before and
+\pqnAfterRandomHover, \pqnAfterRandomLine\ and \pqnAfterRandomFigure\,cm after
+(Table~\ref{tab:pqn-shift-training}). With 30 to 60\,mm shifts, they completed
+\pqnBeforeLargeDone\ of \pqnShiftLargeTotal\ flights before and \pqnAfterLargeDone\ after
+(Figure~\ref{fig:pqn-shift-training}).

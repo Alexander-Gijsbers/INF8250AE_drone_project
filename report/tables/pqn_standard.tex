@@ -1,0 +1,15 @@
+\begin{table}[!htb]
+  \caption{PQN on the standard test (confirmation seeds 10--19). Post-shift RMSE in cm, mean $\pm$ 95\% Student $t$ interval over completed flights; a single value means one flight completed.}
+  \label{tab:pqn}
+  \centering
+  \small
+  \begin{tabular}{lcccc}
+    \toprule
+    Controller & Hovering & Straight line & Figure-eight & Failed \\
+    \midrule
+    PQN, 10M steps (reported) & 25.9 $\pm$ 86.7 & 27.6 $\pm$ 115.6 & 39.0 $\pm$ 80.0 & 24/30 \\
+    PQN, 5M steps & 18.3 & 32.5 & 66.3 & 27/30 \\
+    Team PID & 1.8 & 1.5 & 10.0 & 0/3 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
