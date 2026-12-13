@@ -1,0 +1,10 @@
+[
+ {"name": "input_true_7.5mm", "size": 7.5},
+ {"name": "input_zero_7.5mm", "size": 7.5, "input_factor": 0},
+ {"name": "input_true_20mm", "size": 20},
+ {"name": "input_zero_20mm", "size": 20, "input_factor": 0},
+ {"name": "input_true_30mm", "size": 30},
+ {"name": "input_zero_30mm", "size": 30, "input_factor": 0},
+ {"name": "input_true_40mm", "size": 40},
+ {"name": "input_zero_40mm", "size": 40, "input_factor": 0}
+]

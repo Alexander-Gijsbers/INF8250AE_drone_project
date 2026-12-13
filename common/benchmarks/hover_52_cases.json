@@ -1,0 +1,808 @@
+{
+  "protocol_version": "hover_recovery_v1",
+  "definition_source": "INF8250AE_shared_protocol.md section 4; pre-existing plan",
+  "status": "Shared physical cases; learned-policy counts are derived from the provided model manifest",
+  "unique_pid_flights": 52,
+  "settings": {
+    "duration": 20.0,
+    "seed": 10000,
+    "deterministic": true,
+    "control_hz": 120,
+    "physics_hz": 240,
+    "initial_xyz_m": [
+      0.0,
+      0.0,
+      0.05
+    ],
+    "initial_rpy_rad": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "position_tolerance_m": 0.05,
+    "speed_tolerance_m_s": 0.05,
+    "dwell_s": 0.5
+  },
+  "cases": [
+    {
+      "case_id": "main_centered",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": false,
+      "shift_time": null,
+      "payload_displacement": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_x_3mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.003,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_x_3mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.003,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_x_3mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        -0.003,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_x_3mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        -0.003,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_y_3mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        0.003,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_y_3mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.0,
+        0.003,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_y_3mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        -0.003,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_y_3mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.0,
+        -0.003,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_x_5mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.005,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_x_5mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.005,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_x_5mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        -0.005,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_x_5mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        -0.005,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_y_5mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        0.005,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_y_5mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.0,
+        0.005,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_y_5mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        -0.005,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_y_5mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.0,
+        -0.005,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_x_7.5mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0075,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_x_7.5mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.0075,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_x_7.5mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        -0.0075,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_x_7.5mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        -0.0075,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_y_7.5mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        0.0075,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_y_7.5mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.0,
+        0.0075,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_y_7.5mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        -0.0075,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_y_7.5mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.0,
+        -0.0075,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_x_10mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.01,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_x_10mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.01,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_x_10mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        -0.01,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_x_10mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        -0.01,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_y_10mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        0.01,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_y_10mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.0,
+        0.01,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_y_10mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        -0.01,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_minus_y_10mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.0,
+        -0.01,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "main_plus_x_12.5mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0125,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": true
+    },
+    {
+      "case_id": "main_plus_x_12.5mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.0125,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": true
+    },
+    {
+      "case_id": "main_minus_x_12.5mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        -0.0125,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": true
+    },
+    {
+      "case_id": "main_minus_x_12.5mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        -0.0125,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": true
+    },
+    {
+      "case_id": "main_plus_y_12.5mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        0.0125,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": true
+    },
+    {
+      "case_id": "main_plus_y_12.5mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.0,
+        0.0125,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": true
+    },
+    {
+      "case_id": "main_minus_y_12.5mm_t4.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        -0.0125,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": true
+    },
+    {
+      "case_id": "main_minus_y_12.5mm_t7.5",
+      "split": "main_final",
+      "trajectory": "hover",
+      "payload_mass": 0.0065,
+      "shift": true,
+      "shift_time": 7.5,
+      "payload_displacement": [
+        0.0,
+        -0.0125,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": true
+    },
+    {
+      "case_id": "mass_4g_centered",
+      "split": "mass_robustness",
+      "trajectory": "hover",
+      "payload_mass": 0.004,
+      "shift": false,
+      "shift_time": null,
+      "payload_displacement": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "mass_4g_plus_x_7.5mm_t4.5",
+      "split": "mass_robustness",
+      "trajectory": "hover",
+      "payload_mass": 0.004,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0075,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "mass_4g_minus_x_7.5mm_t4.5",
+      "split": "mass_robustness",
+      "trajectory": "hover",
+      "payload_mass": 0.004,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        -0.0075,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "mass_4g_plus_y_7.5mm_t4.5",
+      "split": "mass_robustness",
+      "trajectory": "hover",
+      "payload_mass": 0.004,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        0.0075,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "mass_4g_minus_y_7.5mm_t4.5",
+      "split": "mass_robustness",
+      "trajectory": "hover",
+      "payload_mass": 0.004,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        -0.0075,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "mass_8g_centered",
+      "split": "mass_robustness",
+      "trajectory": "hover",
+      "payload_mass": 0.008,
+      "shift": false,
+      "shift_time": null,
+      "payload_displacement": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "mass_8g_plus_x_7.5mm_t4.5",
+      "split": "mass_robustness",
+      "trajectory": "hover",
+      "payload_mass": 0.008,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0075,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "mass_8g_minus_x_7.5mm_t4.5",
+      "split": "mass_robustness",
+      "trajectory": "hover",
+      "payload_mass": 0.008,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        -0.0075,
+        0.0,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "mass_8g_plus_y_7.5mm_t4.5",
+      "split": "mass_robustness",
+      "trajectory": "hover",
+      "payload_mass": 0.008,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        0.0075,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "mass_8g_minus_y_7.5mm_t4.5",
+      "split": "mass_robustness",
+      "trajectory": "hover",
+      "payload_mass": 0.008,
+      "shift": true,
+      "shift_time": 4.5,
+      "payload_displacement": [
+        0.0,
+        -0.0075,
+        -0.006
+      ],
+      "known_development_reference": false,
+      "horizontal_magnitude_outside_training_range": false
+    },
+    {
+      "case_id": "legacy_8g_minus_y_7.5mm_t3.5",
+      "split": "known_legacy_reference",
+      "trajectory": "hover",
+      "payload_mass": 0.008,
+      "shift": true,
+      "shift_time": 3.5,
+      "payload_displacement": [
+        0.0,
+        -0.0075,
+        -0.006
+      ],
+      "known_development_reference": true,
+      "horizontal_magnitude_outside_training_range": false
+    }
+  ]
+}

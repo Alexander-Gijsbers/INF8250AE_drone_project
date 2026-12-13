@@ -1,0 +1,137 @@
+{
+  "version": "ppo_information_near50_pilot_v1",
+  "parent": "C:\\Users\\Fred\\Documents\\Poly_Cours\\INF8250AE-Reinforcement_Learning\\Project\\INF8250AE_drone_project\\runs\\ppo_hover_r5_finetune_s0\\best\\best_model.zip",
+  "parent_sha256": "91be2b4d180408937e198faa86e38a8ed2884d2831039fc9e978769d64c62e50",
+  "inherited_global_steps": 2800000,
+  "new_training_interactions": 0,
+  "new_optimizer_updates": 0,
+  "parent_centered_check": {
+    "controller": "ppo",
+    "trajectory": "hover",
+    "seed": 10000,
+    "shift": false,
+    "policy_action_mode": "deterministic",
+    "action_seed": null,
+    "payload_mass_kg": 0.0065,
+    "duration_s": 20.0,
+    "failed": false,
+    "final_settled": true,
+    "final_error_m": 0.024083968014361214,
+    "total_rmse": 0.18421894286691173,
+    "tracking_rmse": 0.04278013217985055,
+    "attitude_limited_fraction": null,
+    "motor_limited_fraction": null,
+    "rpm_limited_fraction": null,
+    "post_break_rmse": null,
+    "peak_post_err": null,
+    "max_lateral_drift_y": null,
+    "recovery_time_s": null,
+    "protocol_version": "hover_recovery_v1",
+    "reward_version": "R5",
+    "reward_configuration": {
+      "version": "R5",
+      "position_exponent": 2.0,
+      "velocity_weight": 0.25,
+      "velocity_exponent": 0.5,
+      "attitude_weight": 0.1,
+      "attitude_exponent": 2.0,
+      "action_penalty_weight": 0.01,
+      "failure_penalty": 1.0,
+      "base_reward_version": "R1",
+      "precision_bonus_weights": [
+        1.0,
+        1.0
+      ],
+      "precision_distance_scales_m": [
+        0.05,
+        0.15
+      ],
+      "precision_bonus_form": "sum(weight * exp(-(distance / scale)**2))",
+      "precision_scale_definition": "one-over-e distance, not Gaussian sigma",
+      "distance_penalty_weight": 1.0,
+      "distance_penalty_cap_m": 1.0,
+      "failure_step_mode": "subtract_penalty",
+      "global_reward_scale": 1.0
+    },
+    "observe_payload": false,
+    "observation_size": 26,
+    "observation_version": "state26_v1",
+    "payload_displacement_scale_m": null,
+    "payload_displacement_frame": null,
+    "model_path": "C:\\Users\\Fred\\Documents\\Poly_Cours\\INF8250AE-Reinforcement_Learning\\Project\\INF8250AE_drone_project\\runs\\ppo_hover_r5_finetune_s0\\best\\best_model.zip",
+    "requested_duration_s": 20.0,
+    "control_hz": 120,
+    "physics_hz": 240,
+    "initial_xyz_m": [
+      0.0,
+      0.0,
+      0.05
+    ],
+    "initial_rpy_rad": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "position_tolerance_m": 0.05,
+    "speed_tolerance_m_s": 0.05,
+    "dwell_s": 0.5,
+    "scheduled_shift_time_s": 3.5,
+    "actual_shift_time_s": null,
+    "payload_displacement_m": [
+      0.0,
+      -0.0075,
+      -0.006
+    ],
+    "shift_occurred": false,
+    "ready_before_shift": null,
+    "survived": true,
+    "recovered": null,
+    "recovery_metric_version": "position_velocity_dwell_v1",
+    "position_only_recovery_time_s": null,
+    "never_left_tolerance_after_shift": null,
+    "pre_shift_max_error_m": null,
+    "pre_shift_max_speed_m_s": null,
+    "max_tilt_deg": 4.0556666931462395,
+    "peak_post_shift_tilt_deg": null,
+    "max_horizontal_error_post_shift_m": null,
+    "final_speed_m_s": 4.985590226578399e-08,
+    "final_window_max_error_m": 0.024083968014361214,
+    "final_window_max_speed_m_s": 6.625631512384882e-08
+  },
+  "equivalence": {
+    "state_only_max_action_difference": 0.0,
+    "state_only_max_value_difference": 0.0,
+    "informed_max_action_difference": 0.0,
+    "informed_max_value_difference": 0.0
+  },
+  "variants": {
+    "state_only": {
+      "path": "C:\\Users\\Fred\\Documents\\Poly_Cours\\INF8250AE-Reinforcement_Learning\\Project\\INF8250AE_drone_project\\runs\\ppo_information_near50_pilot_s0\\initial\\state_only.zip",
+      "sha256": "3fd7c12e7e8b46fce515e5ef6852104c6511251187a5a33e383d754da0d03014",
+      "features": {
+        "version": "fine_error_tanh_v1",
+        "fine_error_gain": 10.0,
+        "observation_size": 26,
+        "feature_size": 29
+      }
+    },
+    "informed": {
+      "path": "C:\\Users\\Fred\\Documents\\Poly_Cours\\INF8250AE-Reinforcement_Learning\\Project\\INF8250AE_drone_project\\runs\\ppo_information_near50_pilot_s0\\initial\\informed.zip",
+      "sha256": "b782b64f5d11107288b193bede1cafea5c5fe162fa63a211ce247d648a0f43fb",
+      "features": {
+        "version": "fine_error_tanh_v1",
+        "fine_error_gain": 10.0,
+        "observation_size": 29,
+        "feature_size": 32
+      }
+    }
+  },
+  "source_sha256": {
+    "train.py": "d4848589550d4c5fe7c0451fc6335f80384c1b29c9c01059eb55de71ec091ad7",
+    "evaluate.py": "656b100ac145fa02fc36f6810ea91903a169f0db0ed74c9476065e0dba98664f",
+    "drone_env.py": "0e5c082da30ace8096fef32a0a43c8fa902a1fb1fd788f964d18adb29b4f00d9",
+    "experiment_protocol.py": "31fb2c73b78d0e8cd15592a8235dcd327264d54a8ebc96b6a5343486efeb49c8",
+    "PID_delta_CoG.py": "1aefd8f05582074aabe8905836b50bd9afec9ebd0c5a5cfdb4d67b4cddb12282",
+    "policy_features.py": "2288b70897fcde45dca43aae8d62777bb0047cb4c52dd4b71834dcf2fdde1394"
+  }
+}
